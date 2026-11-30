@@ -1,0 +1,100 @@
+# Drone Mixer
+
+Drone Mixer is a single web page that plays calm background sound. It mixes up to three audio files that you choose with sounds that the page makes itself. It works in the same spirit as myNoise, and it needs no server, no installation, and no network connection.
+
+## Use it
+
+1. Open `index.html` in a browser (on a Mac: `open index.html`).
+2. Click **Start sound**.
+3. Move the sliders until the mix sounds right.
+
+The browser requires one click before it will play any sound, so the page stays silent until you press **Start sound**.
+
+## Play in mono
+
+The **Play in mono** box next to **Start sound** is on by default. It mixes both channels into one and sends that to both speakers or earbuds, so one ear hears the whole mix. Clear the box for stereo. The page remembers the choice.
+
+## Your tracks
+
+Each of the three slots takes an mp3, wav, or ogg file and plays it in a loop, starting at a random point. A slot has three controls:
+
+- **Volume** sets the loudness of the track.
+- **Muffle** dulls the track, as if it came from another room.
+- **Drift** lets the volume wander slowly, so the mix keeps changing.
+
+Files of different lengths move in and out of step. Three files of 3, 5, and 7 minutes take 105 minutes to line up again.
+
+## Sounds the page makes
+
+| Layer | What you hear |
+|---|---|
+| Static | Filtered noise whose tuning wanders slowly |
+| Low hum | Five soft sine tones, starting at 55 Hz by default and reaching 330 Hz, with a Pitch slider (40 to 220 Hz) that moves them all together |
+| Buzzer | A low buzz of about one second every 2.4 seconds |
+| Number voice | A voice reading groups of five digits, each series read twice |
+| Interval tune | A short tune every one to three minutes |
+| Morse beeps | A burst of short and long beeps every 20 to 70 seconds |
+
+Only the static and the hum start at an audible volume.
+
+## Saved settings
+
+The page saves every slider position in the browser's local storage and restores it on the next visit. It cannot save your audio files, because a browser does not let a page reopen a file without your help. Choose the files again at each visit.
+
+## Saved mixes
+
+The **Saved mixes** panel keeps named mixes.
+
+- **Save:** type a name and press **Save**. The mix stores every slider, the drift checkboxes, the voice, and the names of your three files. A name that already exists is replaced.
+- **Load:** choose a mix from the list. The sliders move at once. The page shows the file names under each track, and you choose those files again.
+- **Delete:** choose a mix and press **Delete**.
+- **Export all** writes every mix, plus the current settings, to `drone-mixer-mixes.json` in your Downloads folder. **Import** reads such a file and adds its mixes to the list. Use these two buttons to back up your mixes or to move them to another computer.
+
+Mixes live in the browser's local storage, so clearing the site data erases them. Export them first if they matter to you.
+
+## Loop crossfade
+
+Each track plays as overlapping copies. When a copy nears its end, the next copy fades in while the old one fades out. The **Loop crossfade** slider sets this time (0 to 20 seconds, 4 by default). Equal-power curves keep the loudness level through the overlap. At zero the track repeats with no fade, but still without a gap. A fade never takes more than a third of a file, so a short file gets a shorter fade.
+
+This suits drones, rooms, and noise. It blends two unrelated moments, so it does not suit music with a beat or a melody.
+
+## Render a sound file
+
+The **Render a sound file** panel writes the current mix to a WAV file. It includes your tracks and the generated sounds, but not the voice, because the browser gives a page no way to capture speech.
+
+1. Set the sliders until the mix sounds right.
+2. Choose a length (1 to 180 minutes) and a format.
+3. Press **Render to WAV**, and choose where to save the file.
+
+A test render of 3 minutes took 4 seconds, so two hours should take about three minutes.
+
+| Format | Size per minute | Size for 2 hours |
+|---|---|---|
+| Mono, 44.1 kHz (the default) | 5.3 MB | 635 MB |
+| Mono, 22.05 kHz | 2.6 MB | 318 MB |
+| Stereo, 44.1 kHz | 10.6 MB | 1.27 GB |
+
+A mono render mixes a stereo track down to one channel, so both ears hear the whole mix.
+
+- The page renders in chunks of two minutes and writes each chunk at once. In Chrome and Edge the file goes straight to disk. In other browsers the whole file builds in memory and then downloads, so keep it under about 1 GB.
+- The end of the file fades into its start over the crossfade time. A player that repeats the file makes no audible seam, and a long file needs no repeating at all.
+- Every chunk starts 12 seconds early and drops that lead-in, so the filters, the drift, and the limiter carry on across chunk boundaries without a click.
+- Drift, the beeps, and the tune are random. Each render is different, and a render cannot be repeated exactly.
+- Your audio files are read again at the render's sample rate. A track of 60 minutes needs about 1.3 GB of memory at 44.1 kHz in stereo, so long tracks and long renders together may run out of memory.
+
+## Put it on your phone
+
+A two-hour WAV is large. Convert it to a small file first with `to-phone.sh`, which sits next to `index.html`:
+
+```
+./to-phone.sh drone-mix-120min.wav            # m4a (AAC), 96 kbps, uses afconvert
+./to-phone.sh drone-mix-120min.wav m4a 64     # smaller
+./to-phone.sh drone-mix-120min.wav mp3 128    # mp3, needs ffmpeg
+```
+
+At 96 kbps, two hours come to about 83 MB. Copy the result to the phone with AirDrop, the Files app, or a cable. For sleep, render the full length you need instead of relying on a player's repeat button, because some phone players pause briefly between repeats.
+
+## Known limits
+
+- The browser plays speech without any filter, so the voice sounds clean instead of like a radio. Raise the static to blend it in. The voice is not part of a rendered file.
+- The speech voices come from the operating system, so the list differs from one computer to the next.
