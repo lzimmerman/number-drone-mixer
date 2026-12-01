@@ -1,30 +1,18 @@
 # Drone Mixer
 
-Drone Mixer is a single web page that plays calm background sound. It mixes up to three audio files that you choose with sounds that the page makes itself. It works in the same spirit as myNoise, and it needs no server, no installation, and no network connection.
+Drone Mixer is a single web page that makes calm background sound in the style of a shortwave number station. It generates static, a low hum, a buzzer, a voice reading numbers, a short tune, and Morse beeps, and you set the level of each one with a slider. It needs no server, no installation, and no network connection. If you like, you can also add up to three audio files of your own, which the page plays in a loop alongside the generated sounds. It works in the same spirit as myNoise.
 
 ## Use it
 
 1. Open `index.html` in a browser. On a Mac, run `open index.html`. On Windows, run `start index.html`. On Linux, run `xdg-open index.html`. You can also double-click the file.
 2. Click **Start sound**.
-3. Move the sliders until the mix sounds right.
+3. Raise the sliders of the sounds you want, and lower the others, until the mix sounds right. Only the static and the hum start at an audible volume.
 
 The browser requires one click before it will play any sound, so the page is silent until you press **Start sound**.
 
-## Play in mono
-
-The **Play in mono** box next to **Start sound** is on by default. It mixes both channels into one and sends that to both speakers or earbuds, so one ear hears the whole mix. Clear the box for stereo. The page remembers the choice.
-
-## Your tracks
-
-Each of the three slots takes an mp3, wav, or ogg file and plays it in a loop, starting at a random point. A slot has three controls:
-
-- **Volume** sets the loudness of the track. The slider is a decibel scale: each step changes the loudness by the same ratio, from silence at 0 to full volume at 100, with a range of 60 dB. Slider 80 is 12 dB below full volume, and slider 60 is 24 dB below.
-- **Muffle** dulls the track, as if it came from another room.
-- **Drift** lets the volume wander slowly, so the mix changes over time.
-
-Files of different lengths move in and out of step. Three files of 3, 5, and 7 minutes take 105 minutes to line up again.
-
 ## Sounds the page makes
+
+These layers need no files. Each has a volume slider. The static, the hum, and the buzzer also drift slowly in level, so the mix changes over time.
 
 | Layer | What you hear |
 |---|---|
@@ -35,7 +23,19 @@ Files of different lengths move in and out of step. Three files of 3, 5, and 7 m
 | Interval tune | A short tune every one to three minutes |
 | Morse beeps | A burst of short and long beeps every 20 to 70 seconds |
 
-Only the static and the hum start at an audible volume.
+## Play in mono
+
+The **Play in mono** box next to **Start sound** is on by default. It mixes both channels into one and sends that to both speakers or earbuds, so one ear hears the whole mix. Clear the box for stereo. The page remembers the choice.
+
+## Example mix
+
+The `examples` folder has **Static station**, a mix made only of sounds the page makes: static, a faint buzzer, a few Morse beeps, and a quiet voice reading numbers. It needs no audio files.
+
+1. Press **Import** in the **Saved mixes** panel, and choose `examples/static-station.json`.
+2. Choose **Static station** from the **Load a mix** list.
+3. Press **Start sound**.
+
+The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac voice. On another system the page keeps whatever voice you have chosen. Pick a voice you like in the **Voice** panel.
 
 ## Saved settings
 
@@ -51,22 +51,6 @@ The **Saved mixes** panel stores named mixes.
 - **Export all** writes every mix, plus the current settings, to `drone-mixer-mixes.json` in your Downloads folder. **Import** reads such a file and adds its mixes to the list. Use these two buttons to back up your mixes or to move them to another computer.
 
 The page stores mixes in the browser's local storage, so clearing the site data erases them. Export them first if they matter to you.
-
-## Example mix
-
-The `examples` folder has **Static station**, a mix made only of sounds the page makes: static, a faint buzzer, a few Morse beeps, and a quiet voice reading numbers. It needs no audio files.
-
-1. Press **Import** in the **Saved mixes** panel, and choose `examples/static-station.json`.
-2. Choose **Static station** from the **Load a mix** list.
-3. Press **Start sound**.
-
-The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac voice. On another system the page keeps whatever voice you have chosen. Pick a voice you like in the **Voice** panel.
-
-## Loop crossfade
-
-Each track plays as overlapping copies. When a copy nears its end, the next copy fades in while the old one fades out. The **Loop crossfade** slider sets this time (0 to 20 seconds, 4 by default). Equal-power curves make the loudness the same through the overlap. At zero the track repeats with no fade, but still without a gap. A fade never takes more than a third of a file, so a short file gets a shorter fade.
-
-This suits drones, rooms, and noise. It blends two unrelated moments, so it does not suit music with a beat or a melody.
 
 ## Render a sound file
 
@@ -103,6 +87,22 @@ A two-hour WAV is large. Convert it to a small file first with `to-phone.sh`, wh
 ```
 
 At 96 kbps, two hours come to about 83 MB. Copy the result to the phone with AirDrop (iPhone), a USB cable, or a cloud folder. For sleep, render the full length you need instead of relying on a player's repeat button, because some phone players pause briefly between repeats.
+
+## Your own tracks (optional)
+
+The page works without any audio file. To add your own sound, such as rain, a room, or a field recording, each of the three slots takes an mp3, wav, or ogg file and plays it in a loop, starting at a random point. A slot has three controls:
+
+- **Volume** sets the loudness of the track. The slider is a decibel scale: each step changes the loudness by the same ratio, from silence at 0 to full volume at 100, with a range of 60 dB. Slider 80 is 12 dB below full volume, and slider 60 is 24 dB below.
+- **Muffle** dulls the track, as if it came from another room.
+- **Drift** lets the volume wander slowly, so the mix changes over time.
+
+Files of different lengths move in and out of step. Three files of 3, 5, and 7 minutes take 105 minutes to line up again.
+
+## Loop crossfade
+
+Each track plays as overlapping copies. When a copy nears its end, the next copy fades in while the old one fades out. The **Loop crossfade** slider sets this time (0 to 20 seconds, 4 by default). Equal-power curves make the loudness the same through the overlap. At zero the track repeats with no fade, but still without a gap. A fade never takes more than a third of a file, so a short file gets a shorter fade.
+
+This suits drones, rooms, and noise. It blends two unrelated moments, so it does not suit music with a beat or a melody.
 
 ## Known limits
 
