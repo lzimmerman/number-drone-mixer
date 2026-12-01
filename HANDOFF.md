@@ -14,7 +14,7 @@ The features are written and tested by ear and in headless Chrome. The next step
 ## How it works
 
 - **Live mix:** each sound has a drift gain (slow random level) feeding a level gain (the slider squared), then a master gain and a limiter.
-- **Track volume:** the track sliders use a decibel curve (`levelGain`, 40 dB range: slider 60 is -16 dB, 80 is -8 dB, 100 is 0 dB); the generated layers stay squared. Both the live mix and the renderer call `levelGain`. Mixes saved before this change sound quieter for tracks.
+- **Track volume:** the track sliders use a decibel curve (`levelGain`, 60 dB range: slider 60 is -24 dB, 80 is -12 dB, 100 is 0 dB); the generated layers stay squared. Both the live mix and the renderer call `levelGain`. Mixes saved before this change sound quieter for tracks.
 - **Loop crossfade:** the `Looper` class schedules overlapping copies of a track on the audio clock, about 30 seconds ahead, with equal-power fade curves. The first copy starts at a random point.
 - **Saved mixes:** `dm.presets` in `localStorage`, `{name: {values, checks, files, voice}}`. `MIX_IDS` and `MIX_CHECKS` list what a mix covers. Export and import use `{drone_mixer: 1, mixes}` JSON, and `cleanMix` filters it.
 - **Render:** `renderRange` builds the same graph in an `OfflineAudioContext` for one chunk (120 s plus 12 s of lead-in that is discarded). Everything that spans chunks is planned once per render: `Wander` for the drift and the tuning, event lists for buzz, tune, and beeps, and a loop plan per track. Track audio is mixed in plain JavaScript (`trackSignal`) because gain curves cannot start before time zero. The hum is also computed in JavaScript so its phase continues across chunks.

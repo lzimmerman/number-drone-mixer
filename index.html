@@ -164,7 +164,7 @@ function makeLayer(id, driftRange) {
 }
 // Slider position (0 to 1) to gain. Track sliders (t0, t1, t2) follow a decibel curve: each step
 // changes the loudness by the same ratio, so the whole range is useful. The other layers are squared.
-const TRACK_RANGE_DB = 40; // the loudness at slider 0 (just above), below full volume at slider 100
+const TRACK_RANGE_DB = 60; // the loudness at slider 0 (just above), below full volume at slider 100
 function levelGain(id, v) {
   if (id[0] !== "t") return v * v;
   if (v <= 0) return 0;
