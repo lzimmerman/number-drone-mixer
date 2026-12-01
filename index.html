@@ -170,6 +170,7 @@ setInterval(() => {
   if (!ctx || !started) return;
   for (const id in layers) {
     const l = layers[id];
+    if (!l) continue; // g-voice is null: it has no drift gain
     const target = l.driftOn ? rand(1 - l.driftRange, 1) : 1;
     l.drift.gain.setTargetAtTime(target, ctx.currentTime, 6);
   }
