@@ -2,10 +2,7 @@
 
 ## Pick up here
 
-The features are written and tested by ear. The user listened to a rendered file and to a 40 minute render on a phone, and the seam was fine in both.
-
-1. Try the mixer with a few real mp3s of your own and listen for any click at the loop seam of a quiet track.
-2. Decide on the next feature (see Ideas).
+The features are written and tested by ear and in headless Chrome. The next step is to choose a feature from the Ideas list.
 
 ## What exists
 
@@ -28,6 +25,8 @@ The features are written and tested by ear. The user listened to a rendered file
 - Headless Chrome (playwright-core in a scratch folder, not in this project): rendered 1 and 3 minute files with one 20 second pink-noise track plus buzz, tune, and beeps. The WAVs have the right length and format, and show no step larger than normal at the 120 second chunk boundary or at the loop wrap (a sample step of 59, against a typical step of 105). A 3 minute render took 4 seconds.
 - Checked by ear by the user: the live mix, the voice at low volume (the cubed curve), the hum with its pitch slider, and mono play. Their note: with the settings as they are, the voice can sit low enough in the static that it no longer sounds computerized.
 - Passed by ear (user): a rendered file, with the seam (the end flowing into the start) fine; a 40 minute render played on a phone, where parts of it and the end into the beginning sounded fine.
+- Headless Chrome with real mp3s, 3 minute renders (static 1 hour, storm 1.5 hours, three Conet Project clips of 39 to 249 seconds, and 20 second mp3 excerpts that loop about 9 times): every wrap step was below the typical step (for example 25 against 251), the 120 second chunk boundary showed no jump, and no step was larger than the source files' own. A 1 hour mp3 decodes in about 8 seconds. A 6 hour mp3 (630 MB) was not tried, because the page would need many gigabytes to decode it.
+- Fixed: the 8 second drift timer threw on the null `g-voice` layer, so layers after it never drifted in the live mix.
 - Not tested: mono formats, the 22.05 kHz format, the Chrome save dialog (`showSaveFilePicker`), and the saved-mix buttons.
 
 ## Ideas, not started
