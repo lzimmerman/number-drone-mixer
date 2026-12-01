@@ -2,12 +2,10 @@
 
 ## Pick up here
 
-Features are written and the render has a headless-Chrome test. Nobody has listened to the result yet.
+The features are written and tested by ear. The user listened to a rendered file and to a 40 minute render on a phone, and the seam was fine in both.
 
-1. Open `index.html`, load a track or two, and listen to the live mix with a 4 second crossfade.
-2. Render 20 minutes, play the WAV, and listen at the seam (the end flowing back into the start).
-3. Convert it with `./to-phone.sh file.wav`, copy it to the phone, and try it there.
-4. Decide on the next feature (see Ideas).
+1. Try the mixer with a few real mp3s of your own and listen for any click at the loop seam of a quiet track.
+2. Decide on the next feature (see Ideas).
 
 ## What exists
 
@@ -29,7 +27,8 @@ Features are written and the render has a headless-Chrome test. Nobody has liste
 - Node syntax check passes.
 - Headless Chrome (playwright-core in a scratch folder, not in this project): rendered 1 and 3 minute files with one 20 second pink-noise track plus buzz, tune, and beeps. The WAVs have the right length and format, and show no step larger than normal at the 120 second chunk boundary or at the loop wrap (a sample step of 59, against a typical step of 105). A 3 minute render took 4 seconds.
 - Checked by ear by the user: the live mix, the voice at low volume (the cubed curve), the hum with its pitch slider, and mono play. Their note: with the settings as they are, the voice can sit low enough in the static that it no longer sounds computerized.
-- Not tested: a rendered file by ear, files over 3 minutes, mono formats, the 22.05 kHz format, the Chrome save dialog (`showSaveFilePicker`), the saved-mix buttons, and playback on a phone.
+- Passed by ear (user): a rendered file, with the seam (the end flowing into the start) fine; a 40 minute render played on a phone, where parts of it and the end into the beginning sounded fine.
+- Not tested: mono formats, the 22.05 kHz format, the Chrome save dialog (`showSaveFilePicker`), and the saved-mix buttons.
 
 ## Ideas, not started
 
