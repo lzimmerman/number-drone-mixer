@@ -2,6 +2,8 @@
 
 Drone Mixer is a single web page that makes calm background sound in the style of a shortwave number station. It generates static, a low hum, a buzzer, a voice reading numbers, a short tune, and Morse beeps, and you set the level of each one with a slider. It needs no server, no installation, and no network connection. If you like, you can also add up to three audio files of your own, which the page plays in a loop alongside the generated sounds. It works in the same spirit as myNoise.
 
+Laura Zimmerman made this project with Claude Code.
+
 ## Use it
 
 1. Open `index.html` in a browser. On a Mac, run `open index.html`. On Windows, run `start index.html`. On Linux, run `xdg-open index.html`. You can also double-click the file.
