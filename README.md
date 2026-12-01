@@ -6,6 +6,8 @@ Laura Zimmerman made this project with Claude Code.
 
 ## Use it
 
+You can try the page without downloading anything at https://lzimmerman.github.io/number-drone-mixer/. To run it from your own computer, follow these steps.
+
 1. Open `index.html` in a browser. On a Mac, run `open index.html`. On Windows, run `start index.html`. On Linux, run `xdg-open index.html`. You can also double-click the file.
 2. Click **Start sound**.
 3. Raise the sliders of the sounds you want, and lower the others, until the mix sounds right. Only the static and the hum start at an audible volume.
