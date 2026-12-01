@@ -56,7 +56,7 @@
 <body>
 <main>
   <h1>Drone Mixer</h1>
-  <p class="note">Mix up to three of your own audio files with sounds the page makes itself: static, a low hum, a buzzer, a voice reading numbers, and a short tune. Everything runs in this browser tab.</p>
+  <p class="note">Mix sounds the page makes itself: static, a low hum, a buzzer, a voice reading numbers, a short tune, and Morse beeps. You can also add up to three audio files of your own. Everything runs in this browser tab.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -76,14 +76,6 @@
     <p class="note" id="p-msg" style="margin-bottom:0" role="status">A saved mix remembers every slider, the voice, and the names of your three files. You choose the files again after loading.</p>
   </div>
 
-  <h2>Your tracks</h2>
-  <p class="note">Choose an mp3, wav or ogg file for each slot. Each file plays in a loop. Files of different lengths drift in and out of step, so the mix takes a long time to repeat.</p>
-  <div class="layer">
-    <div class="row" style="margin-top:0"><label for="xfade">Loop crossfade</label><input type="range" id="xfade" min="0" max="20" value="4"><output id="xfade-o"></output></div>
-    <p class="note" style="margin:6px 0 0">When a track reaches its end, the next copy fades in over this many seconds while the old copy fades out, so the loop has no gap. Zero gives a plain loop.</p>
-  </div>
-  <div id="tracks"></div>
-
   <h2>Made by the page</h2>
   <div id="gen"></div>
 
@@ -96,6 +88,14 @@
     <div class="row"><label for="v-gap">Pause between</label><input type="range" id="v-gap" min="2" max="60" value="12"><output id="v-gap-o"></output></div>
     <p class="note" style="margin-bottom:0">The browser plays speech without the radio filter, so the voice sounds clean. Raise the static to blend it in. Pause is in seconds.</p>
   </div>
+
+  <h2>Your own tracks (optional)</h2>
+  <p class="note">The page works without any file. To add your own sound, choose an mp3, wav or ogg file for each slot. Each file plays in a loop. Files of different lengths drift in and out of step, so the mix takes a long time to repeat.</p>
+  <div class="layer">
+    <div class="row" style="margin-top:0"><label for="xfade">Loop crossfade</label><input type="range" id="xfade" min="0" max="20" value="4"><output id="xfade-o"></output></div>
+    <p class="note" style="margin:6px 0 0">When a track reaches its end, the next copy fades in over this many seconds while the old copy fades out, so the loop has no gap. Zero gives a plain loop.</p>
+  </div>
+  <div id="tracks"></div>
 
   <h2>Render a sound file</h2>
   <div class="layer">
