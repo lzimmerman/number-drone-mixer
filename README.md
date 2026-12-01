@@ -29,7 +29,7 @@ Files of different lengths move in and out of step. Three files of 3, 5, and 7 m
 | Layer | What you hear |
 |---|---|
 | Static | Filtered noise whose tuning wanders slowly |
-| Low hum | Five soft sine tones, starting at 55 Hz by default and reaching 330 Hz, with a Pitch slider (40 to 220 Hz) that moves them all together |
+| Low hum | Five soft sine tones, starting at 55 Hz by default and reaching 330 Hz. **Pitch** (30 to 220 Hz) moves them all together. **Grit** adds higher harmonics for a buzzier, reedier drone (0 is the soft hum). **Throb** makes the volume wobble about 28 times a second, up to a dip of 45 percent, for a growl |
 | Buzzer | A low buzz of about one second every 2.4 seconds |
 | Number voice | A voice reading groups of five digits, each series read twice |
 | Interval tune | A short tune every one to three minutes |

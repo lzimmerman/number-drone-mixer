@@ -316,7 +316,9 @@ tracks.forEach(setupTrack);
 const GEN = [
   { id: "g-static", name: "Static", init: 25, drift: 0.7 },
   { id: "g-hum", name: "Low hum", init: 25, drift: 0.3,
-    extra: `<div class="row"><label for="hum-hz">Pitch</label><input type="range" id="hum-hz" min="40" max="220" value="55"><output id="hum-hz-o"></output></div>` },
+    extra: `<div class="row"><label for="hum-hz">Pitch</label><input type="range" id="hum-hz" min="30" max="220" value="55"><output id="hum-hz-o"></output></div>
+      <div class="row"><label for="hum-grit">Grit</label><input type="range" id="hum-grit" min="0" max="100" value="0"><output id="hum-grit-o"></output></div>
+      <div class="row"><label for="hum-throb">Throb</label><input type="range" id="hum-throb" min="0" max="100" value="0"><output id="hum-throb-o"></output></div>` },
   { id: "g-buzz", name: "Buzzer", init: 0, drift: 0.2 },
   { id: "g-voice", name: "Number voice", init: 0, drift: 0 },
   { id: "g-tune", name: "Interval tune", init: 0, drift: 0 },
@@ -351,6 +353,16 @@ function noiseBuffer(c, seconds) {
 // The small differences from exact multiples make the tones beat slowly against each other.
 const HUM_PARTIALS = [[55.2, 0.3], [110.4, 0.6], [165.9, 0.5], [220.7, 0.4], [331.5, 0.2]];
 const HUM_GAIN = 0.6;
+// Grit adds the harmonics a sine hum lacks (the 5th, 7th and 8th to 12th multiples of 55.2 Hz), which makes the hum buzzy.
+// Throb makes the volume wobble at 28 Hz, up to a dip of 45 percent, which makes it growl.
+const GRIT_PARTIALS = [5, 7, 8, 9, 10, 11, 12].map((n) => [55.2 * n * (1 + 0.0003 * n), 1.6 / n]);
+const THROB_HZ = 28, THROB_MAX = 0.45;
+// Overall gain for the hum: grit adds energy, so the whole hum is turned down a little to keep its loudness.
+function humMix() {
+  const grit = Number($("hum-grit").value) / 100, depth = THROB_MAX * Number($("hum-throb").value) / 100;
+  const comp = 1 / (1 + 0.25 * grit);
+  return { grit, base: comp * (1 - depth / 2), lfo: comp * depth / 2, comp, depth };
+}
 function scheduleBuzz(c, dest, t) {
   const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = 112;
   const e = c.createGain();
@@ -403,14 +415,29 @@ function startStatic() {
 // The pitch slider gives the lowest tone in Hz; every other tone moves with it.
 const humScale = () => Number($("hum-hz").value) / HUM_PARTIALS[0][0];
 const humOscs = [];
+const humGritGains = []; let humOut = null, humLfoGain = null;
 function startHum() {
   const c = getCtx(), L = makeLayer("g-hum", 0.3);
-  HUM_PARTIALS.forEach(([f, a]) => {
+  const m = humMix();
+  humOut = c.createGain(); humOut.gain.value = m.base; humOut.connect(L.input);
+  const lfo = c.createOscillator(); lfo.frequency.value = THROB_HZ;
+  humLfoGain = c.createGain(); humLfoGain.gain.value = m.lfo;
+  lfo.connect(humLfoGain); humLfoGain.connect(humOut.gain); lfo.start();
+  const add = (f, a, isGrit) => {
     const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f * humScale();
-    const g = c.createGain(); g.gain.value = a * HUM_GAIN;
-    o.connect(g); g.connect(L.input); o.start();
+    const g = c.createGain(); g.gain.value = a * HUM_GAIN * (isGrit ? m.grit : 1);
+    o.connect(g); g.connect(humOut); o.start();
     humOscs.push({ o, f });
-  });
+    if (isGrit) humGritGains.push({ g, a });
+  };
+  HUM_PARTIALS.forEach(([f, a]) => add(f, a, false));
+  GRIT_PARTIALS.forEach(([f, a]) => add(f, a, true));
+}
+function setHumMix() {
+  if (!humOut) return;
+  const m = humMix(), t = ctx.currentTime;
+  humOut.gain.setTargetAtTime(m.base, t, 0.1); humLfoGain.gain.setTargetAtTime(m.lfo, t, 0.1);
+  humGritGains.forEach(({ g, a }) => g.gain.setTargetAtTime(a * HUM_GAIN * m.grit, t, 0.1));
 }
 function setHumPitch() {
   humOscs.forEach(({ o, f }) => o.frequency.setTargetAtTime(f * humScale(), ctx.currentTime, 0.1));
@@ -505,6 +532,8 @@ bindSlider("master", (v) => { if (master) master.gain.setTargetAtTime(v / 100, c
 ["v-rate", "v-pitch"].forEach((id) => bindSlider(id, null, (v) => (Number(v) / 100).toFixed(2)));
 bindSlider("v-gap", null, (v) => v + " s");
 bindSlider("hum-hz", setHumPitch, (v) => v + " Hz");
+bindSlider("hum-grit", setHumMix);
+bindSlider("hum-throb", setHumMix);
 GEN.forEach((g) => {
   const saved = store.get(g.id, null); if (saved !== null) $(g.id).value = saved;
 });
@@ -534,7 +563,7 @@ $("start").addEventListener("click", async () => {
 GEN.forEach((g) => bindSlider(g.id, null));
 
 // ---------- saved mixes ----------
-const MIX_IDS = ["master", "xfade", "hum-hz", "v-rate", "v-pitch", "v-gap"]
+const MIX_IDS = ["master", "xfade", "hum-hz", "hum-grit", "hum-throb", "v-rate", "v-pitch", "v-gap"]
   .concat(GEN.map((g) => g.id))
   .concat(tracks.flatMap((t) => [t.id, t.id + "-lp"]));
 const MIX_CHECKS = tracks.map((t) => t.id + "-d");
@@ -744,14 +773,13 @@ async function renderRange(job, aS, bS) { // samples aS to bS of the finished ti
   }
   if (S.level["g-hum"] > 0) {
     const hb = c.createBuffer(1, n, sr), d = hb.getChannelData(0);
-    const scale = humScale();
+    const scale = humScale(), m = humMix();
+    const partials = HUM_PARTIALS.map(([f, a]) => [f * scale, a * HUM_GAIN])
+      .concat(m.grit > 0 ? GRIT_PARTIALS.map(([f, a]) => [f * scale, a * HUM_GAIN * m.grit]) : []);
     for (let i = 0; i < n; i++) {
       const t = tp + i / sr; let s = 0;
-      for (let k = 0; k < HUM_PARTIALS.length; k++) {
-        const f = HUM_PARTIALS[k][0] * scale;
-        s += HUM_PARTIALS[k][1] * HUM_GAIN * Math.sin(2 * Math.PI * ((f * t) % 1));
-      }
-      d[i] = s;
+      for (let k = 0; k < partials.length; k++) s += partials[k][1] * Math.sin(2 * Math.PI * ((partials[k][0] * t) % 1));
+      d[i] = s * (m.base + m.lfo * Math.sin(2 * Math.PI * ((THROB_HZ * t) % 1)));
     }
     const src = c.createBufferSource(); src.buffer = hb; src.connect(bus("g-hum")); src.start();
   }
