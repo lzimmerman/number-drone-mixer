@@ -52,6 +52,16 @@ The **Saved mixes** panel stores named mixes.
 
 The page stores mixes in the browser's local storage, so clearing the site data erases them. Export them first if they matter to you.
 
+## Example mix
+
+The `examples` folder has **Static station**, a mix made only of sounds the page makes: static, a faint buzzer, a few Morse beeps, and a quiet voice reading numbers. It needs no audio files.
+
+1. Press **Import** in the **Saved mixes** panel, and choose `examples/static-station.json`.
+2. Choose **Static station** from the **Load a mix** list.
+3. Press **Start sound**.
+
+The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac voice. On another system the page keeps whatever voice you have chosen. Pick a voice you like in the **Voice** panel.
+
 ## Loop crossfade
 
 Each track plays as overlapping copies. When a copy nears its end, the next copy fades in while the old one fades out. The **Loop crossfade** slider sets this time (0 to 20 seconds, 4 by default). Equal-power curves make the loudness the same through the overlap. At zero the track repeats with no fade, but still without a gap. A fade never takes more than a third of a file, so a short file gets a shorter fade.

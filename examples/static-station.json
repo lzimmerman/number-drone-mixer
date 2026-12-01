@@ -1,0 +1,36 @@
+{
+  "drone_mixer": 1,
+  "mixes": {
+    "Static station": {
+      "values": {
+        "master": 33,
+        "xfade": 4,
+        "hum-hz": 43,
+        "hum-grit": 12,
+        "hum-throb": 2,
+        "v-rate": 54,
+        "v-pitch": 40,
+        "v-gap": 6,
+        "g-static": 37,
+        "g-hum": 0,
+        "g-buzz": 21,
+        "g-voice": 39,
+        "g-tune": 0,
+        "g-beep": 15,
+        "t0": 0,
+        "t0-lp": 0,
+        "t1": 0,
+        "t1-lp": 0,
+        "t2": 0,
+        "t2-lp": 0
+      },
+      "checks": {
+        "t0-d": true,
+        "t1-d": true,
+        "t2-d": true
+      },
+      "files": {},
+      "voice": "Grandpa (English (United Kingdom))"
+    }
+  }
+}
