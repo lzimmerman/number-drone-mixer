@@ -4,11 +4,11 @@ Drone Mixer is a single web page that plays calm background sound. It mixes up t
 
 ## Use it
 
-1. Open `index.html` in a browser (on a Mac: `open index.html`).
+1. Open `index.html` in a browser. On a Mac, run `open index.html`. On Windows, run `start index.html`. On Linux, run `xdg-open index.html`. You can also double-click the file.
 2. Click **Start sound**.
 3. Move the sliders until the mix sounds right.
 
-The browser requires one click before it will play any sound, so the page stays silent until you press **Start sound**.
+The browser requires one click before it will play any sound, so the page is silent until you press **Start sound**.
 
 ## Play in mono
 
@@ -18,9 +18,9 @@ The **Play in mono** box next to **Start sound** is on by default. It mixes both
 
 Each of the three slots takes an mp3, wav, or ogg file and plays it in a loop, starting at a random point. A slot has three controls:
 
-- **Volume** sets the loudness of the track.
+- **Volume** sets the loudness of the track. The slider is a decibel scale: each step changes the loudness by the same ratio, from silence at 0 to full volume at 100, with a range of 60 dB. Slider 80 is 12 dB below full volume, and slider 60 is 24 dB below.
 - **Muffle** dulls the track, as if it came from another room.
-- **Drift** lets the volume wander slowly, so the mix keeps changing.
+- **Drift** lets the volume wander slowly, so the mix changes over time.
 
 Files of different lengths move in and out of step. Three files of 3, 5, and 7 minutes take 105 minutes to line up again.
 
@@ -43,18 +43,18 @@ The page saves every slider position in the browser's local storage and restores
 
 ## Saved mixes
 
-The **Saved mixes** panel keeps named mixes.
+The **Saved mixes** panel stores named mixes.
 
 - **Save:** type a name and press **Save**. The mix stores every slider, the drift checkboxes, the voice, and the names of your three files. A name that already exists is replaced.
 - **Load:** choose a mix from the list. The sliders move at once. The page shows the file names under each track, and you choose those files again.
 - **Delete:** choose a mix and press **Delete**.
 - **Export all** writes every mix, plus the current settings, to `drone-mixer-mixes.json` in your Downloads folder. **Import** reads such a file and adds its mixes to the list. Use these two buttons to back up your mixes or to move them to another computer.
 
-Mixes live in the browser's local storage, so clearing the site data erases them. Export them first if they matter to you.
+The page stores mixes in the browser's local storage, so clearing the site data erases them. Export them first if they matter to you.
 
 ## Loop crossfade
 
-Each track plays as overlapping copies. When a copy nears its end, the next copy fades in while the old one fades out. The **Loop crossfade** slider sets this time (0 to 20 seconds, 4 by default). Equal-power curves keep the loudness level through the overlap. At zero the track repeats with no fade, but still without a gap. A fade never takes more than a third of a file, so a short file gets a shorter fade.
+Each track plays as overlapping copies. When a copy nears its end, the next copy fades in while the old one fades out. The **Loop crossfade** slider sets this time (0 to 20 seconds, 4 by default). Equal-power curves make the loudness the same through the overlap. At zero the track repeats with no fade, but still without a gap. A fade never takes more than a third of a file, so a short file gets a shorter fade.
 
 This suits drones, rooms, and noise. It blends two unrelated moments, so it does not suit music with a beat or a melody.
 
@@ -76,25 +76,32 @@ A test render of 3 minutes took 4 seconds, so two hours should take about three 
 
 A mono render mixes a stereo track down to one channel, so both ears hear the whole mix.
 
-- The page renders in chunks of two minutes and writes each chunk at once. In Chrome and Edge the file goes straight to disk. In other browsers the whole file builds in memory and then downloads, so keep it under about 1 GB.
+- The page renders in chunks of two minutes and writes each chunk at once. In Chrome and Edge the file goes straight to disk. In other browsers the whole file builds in memory and then downloads, so the file should be under about 1 GB.
 - The end of the file fades into its start over the crossfade time. A player that repeats the file makes no audible seam, and a long file needs no repeating at all.
-- Every chunk starts 12 seconds early and drops that lead-in, so the filters, the drift, and the limiter carry on across chunk boundaries without a click.
+- Every chunk starts 12 seconds early and drops that lead-in, so the filters, the drift, and the limiter continue across chunk boundaries without a click.
 - Drift, the beeps, and the tune are random. Each render is different, and a render cannot be repeated exactly.
 - Your audio files are read again at the render's sample rate. A track of 60 minutes needs about 1.3 GB of memory at 44.1 kHz in stereo, so long tracks and long renders together may run out of memory.
 
 ## Put it on your phone
 
-A two-hour WAV is large. Convert it to a small file first with `to-phone.sh`, which sits next to `index.html`:
+A two-hour WAV is large. Convert it to a small file first with `to-phone.sh`, which is in the same folder as `index.html`. On a Mac it uses the built-in `afconvert` program. On Windows (in WSL or Git Bash) and on Linux it uses `ffmpeg`, so install that first:
 
 ```
-./to-phone.sh drone-mix-120min.wav            # m4a (AAC), 96 kbps, uses afconvert
+./to-phone.sh drone-mix-120min.wav            # m4a (AAC), 96 kbps; afconvert on a Mac, ffmpeg elsewhere
 ./to-phone.sh drone-mix-120min.wav m4a 64     # smaller
 ./to-phone.sh drone-mix-120min.wav mp3 128    # mp3, needs ffmpeg
 ```
 
-At 96 kbps, two hours come to about 83 MB. Copy the result to the phone with AirDrop, the Files app, or a cable. For sleep, render the full length you need instead of relying on a player's repeat button, because some phone players pause briefly between repeats.
+At 96 kbps, two hours come to about 83 MB. Copy the result to the phone with AirDrop (iPhone), a USB cable, or a cloud folder. For sleep, render the full length you need instead of relying on a player's repeat button, because some phone players pause briefly between repeats.
 
 ## Known limits
 
 - The browser plays speech without any filter, so the voice sounds clean instead of like a radio. Raise the static to blend it in. The voice is not part of a rendered file.
 - The speech voices come from the operating system, so the list differs from one computer to the next.
+
+## Other systems
+
+- **Browsers:** the page was tested only in Chrome on a Mac. It uses standard Web Audio features, so Edge, Firefox, and Safari should work, but they are untested. Chrome and Edge write a rendered file straight to disk. Other browsers build it in memory first.
+- **Windows and Linux:** open `index.html` as described above. Use `ffmpeg` instead of `afconvert` to make a small file for a phone. The command `ffmpeg -i drone-mix.wav -c:a aac -b:a 96k drone-mix.m4a` does what `to-phone.sh` does.
+- **Voices:** the speech voices come from the operating system, so the list and the sound of each voice differ between Mac, Windows, Linux, and Android.
+- **Tests:** the render tests in `tests/` need Node.js, Chrome, and Python with numpy. The `tests/README.md` file has the steps.
