@@ -3,11 +3,14 @@
 # usage: tests/run.sh OUT_DIR FILE.mp3 [FILE2.mp3 ...]
 # Setup once:  cd tests && npm install && python3 -m venv venv && ./venv/bin/pip install numpy
 set -euo pipefail
-cd "$(dirname "$0")"
+here="$(cd "$(dirname "$0")" && pwd)"
+abs() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+args=()
+out="${1:?Usage: run.sh OUT_DIR FILE [FILE ...]}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"; shift
+for f in "$@"; do args+=("$(abs "$f")"); done
+cd "$here"
 [ -s "$HOME/.nvm/nvm.sh" ] && { source "$HOME/.nvm/nvm.sh"; nvm use 24 >/dev/null; }
-out="${1:?Usage: run.sh OUT_DIR FILE [FILE ...]}"; shift
-mkdir -p "$out"
-for f in "$@"; do
+for f in "${args[@]}"; do
   name="$(basename "$f")"; name="${name%.*}"
   echo "=== $name"
   node render.mjs "$f" "$out/$name.wav" 3 2>&1

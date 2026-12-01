@@ -162,9 +162,18 @@ function makeLayer(id, driftRange) {
   layers[id] = { level, drift, driftRange, driftOn: true, input: drift };
   return layers[id];
 }
+// Slider position (0 to 1) to gain. Track sliders (t0, t1, t2) follow a decibel curve: each step
+// changes the loudness by the same ratio, so the whole range is useful. The other layers are squared.
+const TRACK_RANGE_DB = 40; // the loudness at slider 0 (just above), below full volume at slider 100
+function levelGain(id, v) {
+  if (id[0] !== "t") return v * v;
+  if (v <= 0) return 0;
+  const g = Math.pow(10, -TRACK_RANGE_DB * (1 - v) / 20);
+  return v < 0.05 ? g * (v / 0.05) : g; // fade to silence over the lowest steps
+}
 function setLevel(id, v) {
   const l = layers[id]; if (!l) return;
-  l.level.gain.setTargetAtTime(v * v, ctx.currentTime, 0.05); // squared for a gentler curve
+  l.level.gain.setTargetAtTime(levelGain(id, v), ctx.currentTime, 0.05);
 }
 setInterval(() => {
   if (!ctx || !started) return;
@@ -816,7 +825,7 @@ $("r-go").addEventListener("click", async () => {
   const minutes = Math.min(180, Math.max(1, Math.round(Number($("r-min").value) || 20)));
   $("r-min").value = minutes; showSize();
   const { sr, ch } = formatChoice();
-  const lvl = (id) => { const v = Number($(id).value) / 100; return v * v; };
+  const lvl = (id) => levelGain(id, Number($(id).value) / 100);
   const genIds = GEN.filter((g) => g.id !== "g-voice").map((g) => g.id);
   const used = tracks.filter((t) => t.raw && lvl(t.id) > 0);
   if (!genIds.some((id) => lvl(id) > 0) && used.length === 0) { msg("Every volume is at zero, so there is nothing to render."); return; }
