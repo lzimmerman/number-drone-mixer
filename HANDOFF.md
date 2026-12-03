@@ -2,7 +2,11 @@
 
 ## Pick up here
 
-The features are written and tested by ear and in headless Chrome. The next step is to choose a feature from the Ideas list.
+`hacker.html` (the Hacker Den Mixer) is written and passes its smoke test, but nobody has listened to its 25 clips yet. Nothing from it is committed. Next steps:
+
+1. Listen to each group with the Play now buttons, then drop or re-cut weak clips (delete from `samples/`, run `python3 tools/build-samples.py`). The number-station clips (`numbers-1`, `numbers-2`) were chosen by title only.
+2. Run the pre-push check from the top-level CLAUDE.md, then commit in small steps: `samples/` with `SOURCES.md`, then `hacker.html`, `samples.js` and `tools/`, then the README and test.
+3. Decide whether to extract a shared `common.js` from `index.html` (mono, sliders, saved mixes, WAV render), so `hacker.html` can have saved mixes and a render.
 
 ## What exists
 
@@ -10,6 +14,10 @@ The features are written and tested by ear and in headless Chrome. The next step
 - `to-phone.sh`: WAV to m4a (afconvert) or mp3 (ffmpeg), tested on a 3 minute file.
 - `README.md`: how to use all of it, with sizes and limits.
 - `tests/`: `run.sh` renders 3 minutes from each audio file in headless Chrome and checks the loop seam and chunk boundaries.
+
+- `hacker.html`: second page, an 80s/90s hacker room. Always-on layers: hum and fan (50/60 Hz), room tone, static, crackle, optional CRT whine. Random events: 11 groups, 9 of them recorded clips and 2 made by the page (phone dialing, tuning sweep). Each has a volume and a how-often slider (mean wait 10 s to 5 min, exponential random) and a Play now button. A speaker-tone lowpass sits on all events. Its code copies a few helpers from `index.html` and shares nothing yet. It has no saved mixes or render.
+- `samples/*.mp3`: 25 clips (mono, 22.05 kHz, 48 kbit/s, 1 MB in all) from Wikimedia Commons and Freesound, all CC0 or public domain. `samples/SOURCES.md` has the source and cut of each. The Freesound ones came from the API (`FREESOUND_API_KEY` in `~/.zshrc`; the key is never committed). `tools/build-samples.py` packs them into `samples.js`, which `hacker.html` loads, so the page works from a file:// URL.
+- `tests/hacker-smoke.mjs`: loads `hacker.html` in headless Chrome, starts it, checks every clip decodes, plays every event once, and fails on any console error or warning.
 
 ## How it works
 
@@ -24,6 +32,9 @@ The features are written and tested by ear and in headless Chrome. The next step
 
 ## Tests so far
 
+- `hacker.html`: smoke test passes (25 of 25 clips decode, context running, no console errors, output peaks 0.11 to 0.13 with every event playing at once). Not checked by ear. The mono option, the saved sliders and the 50 Hz hum choice were not tested.
+
+
 - Node syntax check passes.
 - Headless Chrome : rendered 1 and 3 minute files with one 20 second pink-noise track plus buzz, tune, and beeps. The WAVs have the right length and format, and show no step larger than normal at the 120 second chunk boundary or at the loop wrap (a sample step of 59, against a typical step of 105). A 3 minute render took 4 seconds.
 - Checked by ear by the user: the live mix, the voice at low volume (the cubed curve), the hum with its pitch slider, and mono play. Their note: with the settings as they are, the voice can sit low enough in the static that it no longer sounds computerized.
@@ -33,6 +44,8 @@ The features are written and tested by ear and in headless Chrome. The next step
 - Not tested: mono formats, the 22.05 kHz format, the Chrome save dialog (`showSaveFilePicker`), and the saved-mix buttons.
 
 ## Ideas, not started
+
+- For `hacker.html`: more Freesound CC0 clips (a CRT switch-on, a modem handshake with more variety), an events-only mode, and a loopable CRT whine recording.
 
 - A radio-style voice: generate digit clips with the Mac `say` command, then filter them in the page and include them in renders.
 - A myNoise-style band mixer that splits one track into about ten frequency bands, with a slider for each.

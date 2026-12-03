@@ -41,6 +41,16 @@ The `examples` folder has **Static station**, a mix made only of sounds the page
 
 The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac voice. On another system the page keeps whatever voice you have chosen. Pick a voice you like in the **Voice** panel.
 
+## Hacker Den Mixer
+
+`hacker.html` is a second page with an 80s and 90s hacker-room mood. Open it the same way as `index.html`.
+
+- **The room** always plays: mains hum and fan (50 or 60 Hz), room tone, radio static, line crackle, and an optional 15.7 kHz CRT whine.
+- **Now and then** sounds play at random times: modem, floppy drive, hard drive, dot-matrix printer, keyboard, relay clicks, shortwave radio, a number station, a Minitel chirp and typewriter bell, phone dialing, and a radio tuning sweep. The last two are made by the page. Each has a volume slider, a how-often slider, and a Play now button. The speaker tone slider muffles all of them.
+- **The clips** are in `samples/`, cut from public-domain and CC0 files on Wikimedia Commons (see `samples/SOURCES.md`). `tools/build-samples.py` packs them into `samples.js`, which the page loads, so the page still works without a server. Run the script again after you add or delete a clip.
+- **Not yet in this page:** saved mixes and the WAV render. They live only in `index.html`.
+- **Test:** `node tests/hacker-smoke.mjs` loads the page in headless Chrome, plays every event once, and reports errors.
+
 ## Saved settings
 
 The page saves every slider position in the browser's local storage and restores it on the next visit. It cannot save your audio files, because a browser does not let a page reopen a file without your help. Choose the files again at each visit.
