@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hacker Den Mixer</title>
+<style>
+  :root {
+    --bg: #101512;
+    --panel: #19211c;
+    --line: #3b4d41;
+    --text: #e8ffe8;
+    --dim: #b4cdb8;
+    --gold: #5dff8a;
+    --blue: #9ad7ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 24px 16px 64px;
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { color: var(--gold); font-size: 2rem; margin: 0 0 4px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  h2 { color: var(--gold); font-size: 1.3rem; margin: 32px 0 8px; }
+  p.note { color: var(--dim); margin: 4px 0 12px; }
+  button, select {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 16px; cursor: pointer;
+  }
+  button.primary { background: var(--gold); color: #101512; border-color: var(--gold); font-weight: 700; }
+  button.small { padding: 2px 12px; font-size: 0.9rem; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 10px 0; }
+  .layer .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .layer .name { font-weight: 700; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .row label { min-width: 110px; color: var(--dim); }
+  input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; }
+  .row output { min-width: 9ch; text-align: right; color: var(--dim); }
+  .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hacker Den Mixer</h1>
+  <p class="note">An 80s and 90s hacker room, with a hum, radio static, and now and then a modem, a floppy drive, a keyboard, or a printer. The page makes the drone itself, and it plays short recorded clips at random times. Everything runs in this browser tab.</p>
+
+  <div class="top">
+    <button id="start" class="primary">Start sound</button>
+    <label><input type="checkbox" id="mono" checked> Play in mono</label>
+    <div class="row" style="flex:1; min-width:240px; margin:0">
+      <label for="master">Master</label>
+      <input type="range" id="master" min="0" max="100" value="60">
+      <output id="master-o"></output>
+    </div>
+  </div>
+  <div class="row"><label for="tone">Speaker tone</label><input type="range" id="tone" min="0" max="100" value="55"><output id="tone-o"></output></div>
+  <p class="note">The tone slider muffles the sounds that come now and then, as if they came through a small old speaker.</p>
+
+  <h2>The room (always on)</h2>
+  <div id="drone"></div>
+
+  <h2>Now and then</h2>
+  <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
+  <div id="events"></div>
+</main>
+
+<script src="samples.js"></script>
+<script>
+"use strict";
+
+// ---------- small helpers ----------
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("dh." + k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("dh." + k, v); } catch (e) { /* storage may be blocked */ } },
+};
+const SAMPLES = window.SAMPLES || {};
+
+let ctx = null, master = null, outNode = null, bus = null, toneLp = null, started = false;
+
+function applyMono() {
+  if (!outNode) return;
+  outNode.channelCountMode = "explicit";
+  outNode.channelInterpretation = "speakers";
+  outNode.channelCount = $("mono").checked ? 1 : 2;
+}
+$("mono").checked = store.get("mono", "1") === "1";
+$("mono").addEventListener("change", () => { store.set("mono", $("mono").checked ? "1" : "0"); applyMono(); });
+
+// The speaker tone slider: lowpass cutoff from 1.2 kHz (muffled) to 9 kHz (bright), on a log scale.
+const toneHz = (v) => 1200 * Math.pow(9000 / 1200, v / 100);
+
+function getCtx() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12; limiter.ratio.value = 8;
+    master = ctx.createGain();
+    master.gain.value = Number($("master").value) / 100;
+    master.connect(limiter); limiter.connect(ctx.destination);
+    outNode = limiter; applyMono();
+    // Everything that comes now and then goes through one old-speaker filter.
+    bus = ctx.createGain();
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140;
+    toneLp = ctx.createBiquadFilter(); toneLp.type = "lowpass"; toneLp.frequency.value = toneHz(Number($("tone").value));
+    bus.connect(hp); hp.connect(toneLp); toneLp.connect(master);
+  }
+  return ctx;
+}
+
+function bindSlider(id, onInput, fmt) {
+  const el = $(id), out = $(id + "-o");
+  const saved = store.get(id, null);
+  if (saved !== null) el.value = saved;
+  const show = () => { if (out) out.textContent = fmt ? fmt(Number(el.value)) : el.value; };
+  el.addEventListener("input", () => { store.set(id, el.value); show(); onInput && onInput(Number(el.value)); });
+  show();
+}
+const gainOf = (v) => (v / 100) * (v / 100);
+bindSlider("master", (v) => { if (master) master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05); });
+bindSlider("tone", (v) => { if (toneLp) toneLp.frequency.setTargetAtTime(toneHz(v), ctx.currentTime, 0.05); },
+  (v) => (v < 35 ? "muffled" : v > 75 ? "bright" : "middle"));
+
+// ---------- noise ----------
+function fillNoise(d, brown) {
+  let b0 = 0, b1 = 0, b2 = 0, last = 0;
+  for (let i = 0; i < d.length; i++) {
+    const w = Math.random() * 2 - 1;
+    if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; continue; }
+    b0 = 0.99765 * b0 + w * 0.0990460;
+    b1 = 0.96300 * b1 + w * 0.2965164;
+    b2 = 0.57000 * b2 + w * 1.0526913;
+    d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.25; // pink-ish (Paul Kellet's simple filter)
+  }
+}
+function noiseBuffer(c, seconds, brown) {
+  const buf = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate);
+  fillNoise(buf.getChannelData(0), brown);
+  return buf;
+}
+
+// ---------- the room: layers that always play ----------
+const drift = []; // {gain, range}
+function makeDroneLayer(id, range) {
+  const c = getCtx();
+  const level = c.createGain(), dr = c.createGain();
+  dr.connect(level); level.connect(master); level.gain.value = 0;
+  drift.push({ gain: dr, range });
+  return { level, input: dr };
+}
+setInterval(() => {
+  if (!ctx || !started) return;
+  drift.forEach((d) => d.gain.gain.setTargetAtTime(rand(1 - d.range, 1), ctx.currentTime, 6));
+}, 8000);
+
+const DRONE = [
+  { id: "d-hum", name: "Mains hum and fan", init: 45, drift: 0.25,
+    extra: `<div class="row"><label for="hum-hz">Mains</label><select id="hum-hz" style="flex:1"><option value="60">60 Hz (North America)</option><option value="50">50 Hz (Europe)</option></select></div>`,
+    build(c, L) {
+      const hz = () => Number($("hum-hz").value);
+      const oscs = [[1, 0.5], [2, 0.4], [3, 0.25], [5, 0.12], [7, 0.06]].map(([n, a]) => {
+        const o = c.createOscillator(); o.type = "sine"; o.frequency.value = hz() * n * (1 + 0.0004 * n);
+        const g = c.createGain(); g.gain.value = a * 0.6; o.connect(g); g.connect(L.input); o.start();
+        return { o, n };
+      });
+      // fan: low-passed noise with a very slow wobble
+      const fan = c.createBufferSource(); fan.buffer = noiseBuffer(c, 6, true); fan.loop = true;
+      const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+      const fg = c.createGain(); fg.gain.value = 0.35;
+      fan.connect(lp); lp.connect(fg); fg.connect(L.input); fan.start();
+      $("hum-hz").value = store.get("hum-hz", "60");
+      const set = () => { store.set("hum-hz", $("hum-hz").value); oscs.forEach(({ o, n }) => o.frequency.setTargetAtTime(hz() * n * (1 + 0.0004 * n), c.currentTime, 0.1)); };
+      $("hum-hz").addEventListener("change", set); set();
+    } },
+  { id: "d-room", name: "Room tone", init: 30, drift: 0.4,
+    build(c, L) {
+      const s = c.createBufferSource(); s.buffer = noiseBuffer(c, 8, true); s.loop = true;
+      const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
+      s.connect(lp); lp.connect(L.input); s.start();
+    } },
+  { id: "d-static", name: "Radio static", init: 25, drift: 0.7,
+    build(c, L) {
+      const s = c.createBufferSource(); s.buffer = noiseBuffer(c, 6); s.loop = true;
+      const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.5;
+      const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 200;
+      s.connect(bp); bp.connect(hp); hp.connect(L.input); s.start();
+      setInterval(() => bp.frequency.setTargetAtTime(rand(900, 3200), c.currentTime, 4), 7000); // the tuning wanders
+    } },
+  { id: "d-crackle", name: "Line crackle and pops", init: 20, drift: 0.5,
+    build(c, L) {
+      const len = 9, buf = c.createBuffer(1, c.sampleRate * len, c.sampleRate), d = buf.getChannelData(0);
+      for (let t = rand(0.05, 0.4); t < len - 0.01; t += rand(0.04, 1.6) * (Math.random() < 0.15 ? 0.1 : 1)) {
+        const start = Math.floor(t * c.sampleRate), n = Math.floor(rand(0.0004, 0.003) * c.sampleRate), a = rand(0.2, 1);
+        for (let i = 0; i < n && start + i < d.length; i++) d[start + i] = a * (Math.random() * 2 - 1) * (1 - i / n);
+      }
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+      const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1500;
+      s.connect(hp); hp.connect(L.input); s.start();
+    } },
+  { id: "d-whine", name: "CRT whine (15.7 kHz, very high)", init: 0, drift: 0.3,
+    build(c, L) {
+      const o = c.createOscillator(); o.type = "sine"; o.frequency.value = 15734;
+      const g = c.createGain(); g.gain.value = 0.06; o.connect(g); g.connect(L.input); o.start();
+    } },
+];
+
+// ---------- things that happen now and then ----------
+const DTMF = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477],
+               7: [852, 1209], 8: [852, 1336], 9: [852, 1477], 0: [941, 1336] };
+
+function tone(c, dest, f, t, len, amp) {
+  const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f;
+  const e = c.createGain();
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(amp, t + 0.004);
+  e.gain.setValueAtTime(amp, t + len - 0.004); e.gain.linearRampToValueAtTime(0, t + len);
+  o.connect(e); e.connect(dest); o.start(t); o.stop(t + len + 0.01);
+}
+function dtmfDial(c, dest) { // a dial tone, then a made-up number
+  let t = c.currentTime + 0.05;
+  tone(c, dest, 350, t, 0.9, 0.12); tone(c, dest, 440, t, 0.9, 0.12);
+  t += 1.1;
+  const n = Math.random() < 0.5 ? 7 : 10;
+  for (let i = 0; i < n; i++) {
+    const [lo, hi] = DTMF[Math.floor(Math.random() * 10)];
+    tone(c, dest, lo, t, 0.07, 0.12); tone(c, dest, hi, t, 0.07, 0.12);
+    t += 0.07 + rand(0.05, 0.09);
+  }
+}
+function tuningSweep(c, dest) { // a tuner running across the dial, ending in a squelch burst
+  const t = c.currentTime + 0.05, dur = rand(0.9, 1.8);
+  const s = c.createBufferSource(); s.buffer = noiseBuffer(c, 3);
+  const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 8;
+  const up = Math.random() < 0.5;
+  bp.frequency.setValueAtTime(up ? 300 : 3500, t); bp.frequency.exponentialRampToValueAtTime(up ? 3500 : 300, t + dur);
+  const e = c.createGain();
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.5, t + 0.1);
+  e.gain.setValueAtTime(0.5, t + dur - 0.05); e.gain.linearRampToValueAtTime(0, t + dur);
+  s.connect(bp); bp.connect(e); e.connect(dest); s.start(t); s.stop(t + dur + 0.05);
+  // squelch: a short burst of wide noise with a quick tail
+  const q = c.createBufferSource(); q.buffer = noiseBuffer(c, 1);
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 4000;
+  const qe = c.createGain(); qe.gain.setValueAtTime(0, t + dur); qe.gain.linearRampToValueAtTime(0.6, t + dur + 0.01);
+  qe.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.35);
+  q.connect(lp); lp.connect(qe); qe.connect(dest); q.start(t + dur); q.stop(t + dur + 0.4);
+}
+
+const clipsWith = (...prefixes) => Object.keys(SAMPLES).filter((k) => prefixes.some((p) => k.startsWith(p)));
+const EVENTS = [
+  { id: "e-modem", name: "Modem", init: 50, often: 35, clips: clipsWith("modem-") },
+  { id: "e-floppy", name: "Floppy drive", init: 50, often: 40, clips: clipsWith("floppy-") },
+  { id: "e-printer", name: "Dot-matrix printer", init: 45, often: 25, clips: clipsWith("printer-") },
+  { id: "e-hdd", name: "Hard drive seeking", init: 45, often: 30, clips: clipsWith("hdd-") },
+  { id: "e-keys", name: "Keyboard typing", init: 40, often: 30, clips: clipsWith("keys-") },
+  { id: "e-relay", name: "Relay clicks", init: 45, often: 25, clips: clipsWith("relay-") },
+  { id: "e-radio", name: "Shortwave radio", init: 40, often: 25, clips: clipsWith("radio-", "tvstatic") },
+  { id: "e-numbers", name: "Number station", init: 35, often: 15, clips: clipsWith("numbers-") },
+  { id: "e-chirp", name: "Minitel chirp and typewriter bell", init: 40, often: 20, clips: clipsWith("minitel-", "typewriter-") },
+  { id: "e-dtmf", name: "Phone dialing (made by the page)", init: 40, often: 25, synth: dtmfDial },
+  { id: "e-sweep", name: "Radio tuning sweep (made by the page)", init: 45, often: 35, synth: tuningSweep },
+];
+
+const buffers = {}; // decoded clips
+async function decodeAll(c) {
+  for (const name of Object.keys(SAMPLES)) {
+    try {
+      const bin = atob(SAMPLES[name].split(",")[1]);
+      const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+      buffers[name] = await c.decodeAudioData(bytes.buffer);
+    } catch (e) { console.warn("could not decode", name, e); }
+  }
+}
+
+// "How often" slider (0 to 100) to the average wait in seconds: never at 0, 5 minutes at 1, 10 seconds at 100.
+const meanWait = (v) => (v <= 0 ? Infinity : 300 * Math.pow(10 / 300, (v - 1) / 99));
+const oftenText = (v) => {
+  if (v <= 0) return "never";
+  const s = meanWait(v);
+  return s >= 90 ? "every ~" + Math.round(s / 60) + " min" : "every ~" + Math.round(s) + " s";
+};
+
+function playEvent(ev) {
+  const c = getCtx();
+  const level = c.createGain(); level.gain.value = gainOf(Number($(ev.id).value));
+  const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+  if (pan) { pan.pan.value = rand(-0.6, 0.6); level.connect(pan); pan.connect(bus); } else { level.connect(bus); }
+  if (ev.synth) { ev.synth(c, level); return; }
+  const names = ev.clips.filter((n) => buffers[n]);
+  if (!names.length) return;
+  const src = c.createBufferSource(); src.buffer = buffers[pick(names)];
+  src.playbackRate.value = rand(0.97, 1.03);
+  src.connect(level); src.start();
+}
+
+function scheduleEvent(ev) {
+  const loop = () => {
+    const v = Number($(ev.id + "-f").value);
+    if (v <= 0) { setTimeout(loop, 2000); return; }
+    const wait = -Math.log(1 - Math.random()) * meanWait(v) * 1000; // random, but about this often on average
+    setTimeout(() => {
+      if (started && Number($(ev.id).value) > 0) playEvent(ev);
+      loop();
+    }, Math.max(1500, wait));
+  };
+  loop();
+}
+
+// ---------- build the page ----------
+function layerBox(parent, html) { const d = document.createElement("div"); d.className = "layer"; d.innerHTML = html; $(parent).appendChild(d); }
+DRONE.forEach((g) => layerBox("drone", `<div class="head"><span class="name">${g.name}</span></div>
+  <div class="row"><label for="${g.id}">Volume</label><input type="range" id="${g.id}" min="0" max="100" value="${g.init}"><output id="${g.id}-o"></output></div>${g.extra || ""}`));
+EVENTS.forEach((ev) => {
+  const n = ev.clips ? ` <span style="color:var(--dim);font-weight:400">(${ev.clips.length} clips)</span>` : "";
+  layerBox("events", `<div class="head"><span class="name">${ev.name}${n}</span><button class="small" id="${ev.id}-now" disabled>Play now</button></div>
+  <div class="row"><label for="${ev.id}">Volume</label><input type="range" id="${ev.id}" min="0" max="100" value="${ev.init}"><output id="${ev.id}-o"></output></div>
+  <div class="row"><label for="${ev.id}-f">How often</label><input type="range" id="${ev.id}-f" min="0" max="100" value="${ev.often}"><output id="${ev.id}-f-o"></output></div>`);
+});
+
+const layerNodes = {};
+DRONE.forEach((g) => bindSlider(g.id, (v) => { const L = layerNodes[g.id]; if (L) L.level.gain.setTargetAtTime(gainOf(v), ctx.currentTime, 0.05); }));
+EVENTS.forEach((ev) => {
+  bindSlider(ev.id);
+  bindSlider(ev.id + "-f", null, oftenText);
+  $(ev.id + "-now").addEventListener("click", () => playEvent(ev));
+});
+
+$("start").addEventListener("click", async () => {
+  if (started) return;
+  $("start").disabled = true; $("start").textContent = "Starting...";
+  const c = getCtx();
+  await c.resume();
+  DRONE.forEach((g) => {
+    const L = makeDroneLayer(g.id, g.drift);
+    layerNodes[g.id] = L; g.build(c, L);
+    L.level.gain.value = gainOf(Number($(g.id).value));
+  });
+  await decodeAll(c);
+  started = true;
+  EVENTS.forEach((ev) => { $(ev.id + "-now").disabled = false; scheduleEvent(ev); });
+  $("start").textContent = "Sound is on";
+});
+</script>
+</body>
+</html>
