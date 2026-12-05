@@ -2,13 +2,19 @@
 
 Drone Mixer is a single web page that makes calm background sound in the style of a shortwave number station. It generates static, a low hum, a buzzer, a voice reading numbers, a short tune, and Morse beeps, and you set the level of each one with a slider. It needs no server, no installation, and no network connection. If you like, you can also add up to three audio files of your own, which the page plays in a loop alongside the generated sounds. It works in the same spirit as myNoise.
 
-Two more pages in the same folder work the same way: `hacker.html` (a hacker room from the 80s and 90s) and `camp.html` (a campfire at night, with harp tunes from the game Glory). See their sections below.
+Two more pages in the same folder work the same way: `hacker.html` (a hacker room from the 80s and 90s) and `camp.html` (a campfire at night, with harp tunes from the game Glory). Their links are under **Use it**, and their sections are below.
 
 Laura Zimmerman made this project with Claude Code.
 
 ## Use it
 
-You can try the page without downloading anything at https://lzimmerman.github.io/number-drone-mixer/. To run it from your own computer, follow these steps.
+You can try the pages without downloading anything:
+
+- Number station: https://lzimmerman.github.io/number-drone-mixer/
+- Hacker Den Mixer: https://lzimmerman.github.io/number-drone-mixer/hacker.html
+- Campfire Mixer: https://lzimmerman.github.io/number-drone-mixer/camp.html
+
+To run a page from your own computer, follow these steps. The steps use `index.html`; the other two pages open the same way.
 
 1. Open `index.html` in a browser. On a Mac, run `open index.html`. On Windows, run `start index.html`. On Linux, run `xdg-open index.html`. You can also double-click the file.
 2. Click **Start sound**.
