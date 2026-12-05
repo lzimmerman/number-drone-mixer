@@ -41,6 +41,7 @@
   .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
   a { color: var(--blue); }
+  progress { width: 100%; height: 20px; accent-color: var(--gold); margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -66,20 +67,18 @@
   <h2>Now and then</h2>
   <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
   <div id="events"></div>
+
+  <h2>Render a sound file</h2>
+  <div id="render"></div>
+  <p class="note">A render leaves out the 15.7 kHz whine when you pick the 22.05 kHz format, because that format cannot hold such a high tone.</p>
 </main>
 
 <script src="samples.js"></script>
+<script src="common.js"></script>
 <script>
 "use strict";
 
-// ---------- small helpers ----------
-const $ = (id) => document.getElementById(id);
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const store = {
-  get(k, d) { try { const v = localStorage.getItem("dh." + k); return v === null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem("dh." + k, v); } catch (e) { /* storage may be blocked */ } },
-};
+const store = makeStore("dh.");
 const SAMPLES = window.SAMPLES || {};
 
 let ctx = null, master = null, outNode = null, bus = null, toneLp = null, started = false;
@@ -96,23 +95,29 @@ $("mono").addEventListener("change", () => { store.set("mono", $("mono").checked
 // The speaker tone slider: lowpass cutoff from 1.2 kHz (muffled) to 9 kHz (bright), on a log scale.
 const toneHz = (v) => 1200 * Math.pow(9000 / 1200, v / 100);
 
+// The output chain, the same for the live page and for a render: a limiter, the master volume, and a bus
+// for the sounds that come now and then, which goes through one old-speaker filter.
+function buildGraph(c, masterGain, tone) {
+  const limiter = c.createDynamicsCompressor();
+  limiter.threshold.value = -12; limiter.ratio.value = 8; limiter.connect(c.destination);
+  const m = c.createGain(); m.gain.value = masterGain; m.connect(limiter);
+  const b = c.createGain();
+  const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140;
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = tone;
+  b.connect(hp); hp.connect(lp); lp.connect(m);
+  return { limiter, master: m, bus: b, toneLp: lp };
+}
 function getCtx() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -12; limiter.ratio.value = 8;
-    master = ctx.createGain();
-    master.gain.value = Number($("master").value) / 100;
-    master.connect(limiter); limiter.connect(ctx.destination);
-    outNode = limiter; applyMono();
-    // Everything that comes now and then goes through one old-speaker filter.
-    bus = ctx.createGain();
-    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140;
-    toneLp = ctx.createBiquadFilter(); toneLp.type = "lowpass"; toneLp.frequency.value = toneHz(Number($("tone").value));
-    bus.connect(hp); hp.connect(toneLp); toneLp.connect(master);
+    const g = buildGraph(ctx, Number($("master").value) / 100, toneHz(Number($("tone").value)));
+    master = g.master; bus = g.bus; toneLp = g.toneLp; outNode = g.limiter; applyMono();
   }
   return ctx;
 }
+// What a sound is built into: the live page, or one chunk of a render (env.render is the plan for the file).
+function liveEnv() { const c = getCtx(); return { c, master, bus, tp: 0, len: Infinity, n: 0, render: null }; }
+const loopOffset = (env, seconds) => (env.render ? mod(env.tp, seconds) : 0);   // a looped buffer keeps its place across chunks
 
 function bindSlider(id, onInput, fmt) {
   const el = $(id), out = $(id + "-o");
@@ -122,36 +127,18 @@ function bindSlider(id, onInput, fmt) {
   el.addEventListener("input", () => { store.set(id, el.value); show(); onInput && onInput(Number(el.value)); });
   show();
 }
-const gainOf = (v) => (v / 100) * (v / 100);
 bindSlider("master", (v) => { if (master) master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05); });
 bindSlider("tone", (v) => { if (toneLp) toneLp.frequency.setTargetAtTime(toneHz(v), ctx.currentTime, 0.05); },
   (v) => (v < 35 ? "muffled" : v > 75 ? "bright" : "middle"));
 
-// ---------- noise ----------
-function fillNoise(d, brown) {
-  let b0 = 0, b1 = 0, b2 = 0, last = 0;
-  for (let i = 0; i < d.length; i++) {
-    const w = Math.random() * 2 - 1;
-    if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; continue; }
-    b0 = 0.99765 * b0 + w * 0.0990460;
-    b1 = 0.96300 * b1 + w * 0.2965164;
-    b2 = 0.57000 * b2 + w * 1.0526913;
-    d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.25; // pink-ish (Paul Kellet's simple filter)
-  }
-}
-function noiseBuffer(c, seconds, brown) {
-  const buf = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate);
-  fillNoise(buf.getChannelData(0), brown);
-  return buf;
-}
-
 // ---------- the room: layers that always play ----------
-const drift = []; // {gain, range}
-function makeDroneLayer(id, range) {
-  const c = getCtx();
+const drift = []; // {gain, range}, for the live page
+function makeDroneLayer(env, id, range) {
+  const c = env.c;
   const level = c.createGain(), dr = c.createGain();
-  dr.connect(level); level.connect(master); level.gain.value = 0;
-  drift.push({ gain: dr, range });
+  dr.connect(level); level.connect(env.master); level.gain.value = 0;
+  if (env.render) env.render.wander[id].apply(dr.gain, env.tp, env.len);
+  else drift.push({ gain: dr, range });
   return { level, input: dr };
 }
 setInterval(() => {
@@ -159,54 +146,68 @@ setInterval(() => {
   drift.forEach((d) => d.gain.gain.setTargetAtTime(rand(1 - d.range, 1), ctx.currentTime, 6));
 }, 8000);
 
+const HUM_PARTS = [[1, 0.5], [2, 0.4], [3, 0.25], [5, 0.12], [7, 0.06]];
+const humFreq = (hz, n) => hz * n * (1 + 0.0004 * n);
 const DRONE = [
   { id: "d-hum", name: "Mains hum and fan", init: 45, drift: 0.25,
     extra: `<div class="row"><label for="hum-hz">Mains</label><select id="hum-hz" style="flex:1"><option value="60">60 Hz (North America)</option><option value="50">50 Hz (Europe)</option></select></div>`,
-    build(c, L) {
-      const hz = () => Number($("hum-hz").value);
-      const oscs = [[1, 0.5], [2, 0.4], [3, 0.25], [5, 0.12], [7, 0.06]].map(([n, a]) => {
-        const o = c.createOscillator(); o.type = "sine"; o.frequency.value = hz() * n * (1 + 0.0004 * n);
-        const g = c.createGain(); g.gain.value = a * 0.6; o.connect(g); g.connect(L.input); o.start();
-        return { o, n };
-      });
-      // fan: low-passed noise with a very slow wobble
-      const fan = c.createBufferSource(); fan.buffer = noiseBuffer(c, 6, true); fan.loop = true;
+    build(env, L) {
+      const c = env.c;
+      if (env.render) { // computed from the file time, so the hum has no step where two chunks join
+        const s = c.createBufferSource();
+        s.buffer = sineBuffer(c, HUM_PARTS.map(([n, a]) => [humFreq(env.render.humHz, n), a * 0.6]), env.tp, env.n);
+        s.connect(L.input); s.start();
+      } else {
+        const hz = () => Number($("hum-hz").value);
+        const oscs = HUM_PARTS.map(([n, a]) => {
+          const o = c.createOscillator(); o.type = "sine"; o.frequency.value = humFreq(hz(), n);
+          const g = c.createGain(); g.gain.value = a * 0.6; o.connect(g); g.connect(L.input); o.start();
+          return { o, n };
+        });
+        const set = () => { store.set("hum-hz", $("hum-hz").value); oscs.forEach(({ o, n }) => o.frequency.setTargetAtTime(humFreq(hz(), n), c.currentTime, 0.1)); };
+        $("hum-hz").addEventListener("change", set); set();
+      }
+      // fan: low-passed noise
+      const fan = c.createBufferSource(); fan.buffer = noiseBuffer(c, "fan", 6, true); fan.loop = true;
       const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
       const fg = c.createGain(); fg.gain.value = 0.35;
-      fan.connect(lp); lp.connect(fg); fg.connect(L.input); fan.start();
-      $("hum-hz").value = store.get("hum-hz", "60");
-      const set = () => { store.set("hum-hz", $("hum-hz").value); oscs.forEach(({ o, n }) => o.frequency.setTargetAtTime(hz() * n * (1 + 0.0004 * n), c.currentTime, 0.1)); };
-      $("hum-hz").addEventListener("change", set); set();
+      fan.connect(lp); lp.connect(fg); fg.connect(L.input); fan.start(0, loopOffset(env, 6));
     } },
   { id: "d-room", name: "Room tone", init: 30, drift: 0.4,
-    build(c, L) {
-      const s = c.createBufferSource(); s.buffer = noiseBuffer(c, 8, true); s.loop = true;
+    build(env, L) {
+      const c = env.c;
+      const s = c.createBufferSource(); s.buffer = noiseBuffer(c, "room", 8, true); s.loop = true;
       const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
-      s.connect(lp); lp.connect(L.input); s.start();
+      s.connect(lp); lp.connect(L.input); s.start(0, loopOffset(env, 8));
     } },
   { id: "d-static", name: "Radio static", init: 25, drift: 0.7,
-    build(c, L) {
-      const s = c.createBufferSource(); s.buffer = noiseBuffer(c, 6); s.loop = true;
+    build(env, L) {
+      const c = env.c;
+      const s = c.createBufferSource(); s.buffer = noiseBuffer(c, "static", 6, false); s.loop = true;
       const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.5;
       const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 200;
-      s.connect(bp); bp.connect(hp); hp.connect(L.input); s.start();
-      setInterval(() => bp.frequency.setTargetAtTime(rand(900, 3200), c.currentTime, 4), 7000); // the tuning wanders
+      s.connect(bp); bp.connect(hp); hp.connect(L.input); s.start(0, loopOffset(env, 6));
+      if (env.render) env.render.bpWander.apply(bp.frequency, env.tp, env.len);
+      else setInterval(() => bp.frequency.setTargetAtTime(rand(900, 3200), c.currentTime, 4), 7000); // the tuning wanders
     } },
   { id: "d-crackle", name: "Line crackle and pops", init: 20, drift: 0.5,
-    build(c, L) {
-      const len = 9, buf = c.createBuffer(1, c.sampleRate * len, c.sampleRate), d = buf.getChannelData(0);
-      for (let t = rand(0.05, 0.4); t < len - 0.01; t += rand(0.04, 1.6) * (Math.random() < 0.15 ? 0.1 : 1)) {
-        const start = Math.floor(t * c.sampleRate), n = Math.floor(rand(0.0004, 0.003) * c.sampleRate), a = rand(0.2, 1);
-        for (let i = 0; i < n && start + i < d.length; i++) d[start + i] = a * (Math.random() * 2 - 1) * (1 - i / n);
-      }
+    build(env, L) {
+      const c = env.c, len = 9;
+      const buf = makeBuffer(c, "crackle", len, (d) => {
+        for (let t = rand(0.05, 0.4); t < len - 0.01; t += rand(0.04, 1.6) * (Math.random() < 0.15 ? 0.1 : 1)) {
+          const start = Math.floor(t * c.sampleRate), n = Math.floor(rand(0.0004, 0.003) * c.sampleRate), a = rand(0.2, 1);
+          for (let i = 0; i < n && start + i < d.length; i++) d[start + i] = a * (Math.random() * 2 - 1) * (1 - i / n);
+        }
+      });
       const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
       const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1500;
-      s.connect(hp); hp.connect(L.input); s.start();
+      s.connect(hp); hp.connect(L.input); s.start(0, loopOffset(env, len));
     } },
   { id: "d-whine", name: "CRT whine (15.7 kHz, very high)", init: 0, drift: 0.3,
-    build(c, L) {
-      const o = c.createOscillator(); o.type = "sine"; o.frequency.value = 15734;
-      const g = c.createGain(); g.gain.value = 0.06; o.connect(g); g.connect(L.input); o.start();
+    build(env, L) {
+      const c = env.c, g = c.createGain(); g.gain.value = 0.06; g.connect(L.input);
+      if (env.render) { const s = c.createBufferSource(); s.buffer = sineBuffer(c, [[15734, 1]], env.tp, env.n); s.connect(g); s.start(); return; }
+      const o = c.createOscillator(); o.type = "sine"; o.frequency.value = 15734; o.connect(g); o.start();
     } },
 ];
 
@@ -221,29 +222,36 @@ function tone(c, dest, f, t, len, amp) {
   e.gain.setValueAtTime(amp, t + len - 0.004); e.gain.linearRampToValueAtTime(0, t + len);
   o.connect(e); e.connect(dest); o.start(t); o.stop(t + len + 0.01);
 }
-function dtmfDial(c, dest) { // a dial tone, then a made-up number
-  let t = c.currentTime + 0.05;
+// A sound made by the page takes the time it starts and a random generator, so that a render, which may build
+// the same sound in two chunks, makes it the same way both times.
+function dtmfDial(c, dest, t0, rnd) { // a dial tone, then a made-up number
+  let t = t0 + 0.05;
   tone(c, dest, 350, t, 0.9, 0.12); tone(c, dest, 440, t, 0.9, 0.12);
   t += 1.1;
-  const n = Math.random() < 0.5 ? 7 : 10;
+  const n = rnd() < 0.5 ? 7 : 10;
   for (let i = 0; i < n; i++) {
-    const [lo, hi] = DTMF[Math.floor(Math.random() * 10)];
+    const [lo, hi] = DTMF[Math.floor(rnd() * 10)];
     tone(c, dest, lo, t, 0.07, 0.12); tone(c, dest, hi, t, 0.07, 0.12);
-    t += 0.07 + rand(0.05, 0.09);
+    t += 0.07 + 0.05 + rnd() * 0.04;
   }
 }
-function tuningSweep(c, dest) { // a tuner running across the dial, ending in a squelch burst
-  const t = c.currentTime + 0.05, dur = rand(0.9, 1.8);
-  const s = c.createBufferSource(); s.buffer = noiseBuffer(c, 3);
+function seededNoise(c, seconds, rnd) {
+  const b = c.createBuffer(1, Math.round(c.sampleRate * seconds), c.sampleRate);
+  fillNoise(b.getChannelData(0), false, rnd);
+  return b;
+}
+function tuningSweep(c, dest, t0, rnd) { // a tuner running across the dial, ending in a squelch burst
+  const t = t0 + 0.05, dur = 0.9 + rnd() * 0.9;
+  const s = c.createBufferSource(); s.buffer = seededNoise(c, 3, rnd);
   const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 8;
-  const up = Math.random() < 0.5;
+  const up = rnd() < 0.5;
   bp.frequency.setValueAtTime(up ? 300 : 3500, t); bp.frequency.exponentialRampToValueAtTime(up ? 3500 : 300, t + dur);
   const e = c.createGain();
   e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.5, t + 0.1);
   e.gain.setValueAtTime(0.5, t + dur - 0.05); e.gain.linearRampToValueAtTime(0, t + dur);
   s.connect(bp); bp.connect(e); e.connect(dest); s.start(t); s.stop(t + dur + 0.05);
   // squelch: a short burst of wide noise with a quick tail
-  const q = c.createBufferSource(); q.buffer = noiseBuffer(c, 1);
+  const q = c.createBufferSource(); q.buffer = seededNoise(c, 1, rnd);
   const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 4000;
   const qe = c.createGain(); qe.gain.setValueAtTime(0, t + dur); qe.gain.linearRampToValueAtTime(0.6, t + dur + 0.01);
   qe.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.35);
@@ -265,13 +273,13 @@ const EVENTS = [
   { id: "e-sweep", name: "Radio tuning sweep (made by the page)", init: 45, often: 35, synth: tuningSweep },
 ];
 
-const buffers = {}; // decoded clips
-async function decodeAll(c) {
+const buffers = {}; // decoded clips, for the live page
+async function decodeInto(c, into) {
   for (const name of Object.keys(SAMPLES)) {
     try {
       const bin = atob(SAMPLES[name].split(",")[1]);
       const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-      buffers[name] = await c.decodeAudioData(bytes.buffer);
+      into[name] = await c.decodeAudioData(bytes.buffer);
     } catch (e) { console.warn("could not decode", name, e); }
   }
 }
@@ -283,29 +291,39 @@ const oftenText = (v) => {
   const s = meanWait(v);
   return s >= 90 ? "every ~" + Math.round(s / 60) + " min" : "every ~" + Math.round(s) + " s";
 };
+const nextWait = (v) => Math.max(1.5, -Math.log(1 - Math.random()) * meanWait(v)); // random, but about this often on average
 
+// What one occurrence of an event will sound like: which clip, how fast, where in the stereo field, and a seed
+// for the sounds the page makes.
+function makePlan(ev, available) {
+  const names = ev.clips ? ev.clips.filter((n) => available[n]) : [];
+  return { clip: names.length ? pick(names) : null, rate: rand(0.97, 1.03), pan: rand(-0.6, 0.6), seed: Math.floor(Math.random() * 2 ** 31) };
+}
+function playAt(env, ev, t, plan) {
+  const c = env.c, R = env.render;
+  const level = c.createGain(); level.gain.value = R ? R.levels[ev.id] : gainOf(Number($(ev.id).value));
+  const pan = c.createStereoPanner();
+  pan.pan.value = plan.pan; level.connect(pan); pan.connect(env.bus);
+  if (ev.synth) { ev.synth(c, level, t, mulberry32(plan.seed)); return; }
+  const buf = (R ? R.buffers : buffers)[plan.clip];
+  if (!buf) return;
+  const src = c.createBufferSource(); src.buffer = buf;
+  src.playbackRate.value = plan.rate;
+  src.connect(level); src.start(t);
+}
 function playEvent(ev) {
-  const c = getCtx();
-  const level = c.createGain(); level.gain.value = gainOf(Number($(ev.id).value));
-  const pan = c.createStereoPanner ? c.createStereoPanner() : null;
-  if (pan) { pan.pan.value = rand(-0.6, 0.6); level.connect(pan); pan.connect(bus); } else { level.connect(bus); }
-  if (ev.synth) { ev.synth(c, level); return; }
-  const names = ev.clips.filter((n) => buffers[n]);
-  if (!names.length) return;
-  const src = c.createBufferSource(); src.buffer = buffers[pick(names)];
-  src.playbackRate.value = rand(0.97, 1.03);
-  src.connect(level); src.start();
+  const env = liveEnv();
+  playAt(env, ev, env.c.currentTime, makePlan(ev, buffers));
 }
 
 function scheduleEvent(ev) {
   const loop = () => {
     const v = Number($(ev.id + "-f").value);
     if (v <= 0) { setTimeout(loop, 2000); return; }
-    const wait = -Math.log(1 - Math.random()) * meanWait(v) * 1000; // random, but about this often on average
     setTimeout(() => {
       if (started && Number($(ev.id).value) > 0) playEvent(ev);
       loop();
-    }, Math.max(1500, wait));
+    }, nextWait(v) * 1000);
   };
   loop();
 }
@@ -328,6 +346,7 @@ EVENTS.forEach((ev) => {
   bindSlider(ev.id + "-f", null, oftenText);
   $(ev.id + "-now").addEventListener("click", () => playEvent(ev));
 });
+$("hum-hz").value = store.get("hum-hz", "60");
 
 // Start builds everything on the first click. After that the button stops the sound (the audio clock is
 // suspended, so clips already playing pause too) and starts it again.
@@ -339,14 +358,14 @@ $("start").addEventListener("click", async () => {
   try {
     if (!built) {
       $("start").disabled = true; $("start").textContent = "Starting...";
-      const c = getCtx();
-      await c.resume();
+      const env = liveEnv();
+      await env.c.resume();
       DRONE.forEach((g) => {
-        const L = makeDroneLayer(g.id, g.drift);
-        layerNodes[g.id] = L; g.build(c, L);
+        const L = makeDroneLayer(env, g.id, g.drift);
+        layerNodes[g.id] = L; g.build(env, L);
         L.level.gain.value = gainOf(Number($(g.id).value));
       });
-      await decodeAll(c);
+      await decodeInto(env.c, buffers);
       built = true;
       EVENTS.forEach((ev) => scheduleEvent(ev));
       $("start").disabled = false;
@@ -362,6 +381,58 @@ $("start").addEventListener("click", async () => {
     $("start").textContent = "Stop sound"; $("start").classList.remove("primary");
   } finally { busy = false; $("start").disabled = false; }
 });
+
+// ---------- render to a WAV file ----------
+// The file is rendered in chunks with the browser's offline audio engine. Each chunk starts PRE seconds early,
+// so that filters and the limiter settle and no clip that began earlier is missed; those seconds are thrown away.
+// Everything that must carry across chunks is planned once for the whole file: the looped noise (made once and
+// started at the right place), the slow drift, the tuning of the static, the hum (computed from the file time),
+// and the time, clip and look of every event.
+async function prepareRender({ minutes, sr, ch, seam, msg }) {
+  useBufferCache(true);
+  try {
+    const tEnd = minutes * 60 + seam + 40;
+    msg("Reading the clips …");
+    const clips = {};
+    await decodeInto(new OfflineCtx(1, 1, sr), clips);
+    const longest = Math.max(1, ...Object.values(clips).map((b) => b.duration)) / 0.96;
+    const PRE = Math.ceil(longest) + 3;
+    const R = { buffers: clips, levels: {}, wander: {}, plan: [], humHz: Number($("hum-hz").value),
+      masterGain: Number($("master").value) / 100, tone: toneHz(Number($("tone").value)) };
+    DRONE.forEach((g) => {
+      R.levels[g.id] = gainOf(Number($(g.id).value));
+      R.wander[g.id] = new Wander(1, 8, 6, () => rand(1 - g.drift, 1), tEnd);
+    });
+    R.bpWander = new Wander(1800, 7, 4, () => rand(900, 3200), tEnd);
+    EVENTS.forEach((ev) => {
+      R.levels[ev.id] = gainOf(Number($(ev.id).value));
+      const v = Number($(ev.id + "-f").value);
+      if (R.levels[ev.id] <= 0 || v <= 0) return;
+      for (let t = nextWait(v); t < tEnd; t += nextWait(v)) R.plan.push({ ev, t, ...makePlan(ev, clips) });
+    });
+    if (!Object.values(R.levels).some((x) => x > 0)) throw new Error("Every volume is at zero, so there is nothing to render.");
+    return {
+      dispose() { useBufferCache(false); },
+      async renderChunk(aS, bS) {
+        const tpS = aS - PRE * sr, n = bS - tpS, tp = tpS / sr, len = n / sr;
+        const c = new OfflineCtx(ch, n, sr);
+        const g = buildGraph(c, R.masterGain, R.tone);
+        const env = { c, master: g.master, bus: g.bus, tp, len, n, render: R };
+        DRONE.forEach((d) => {
+          if (R.levels[d.id] <= 0) return;
+          const L = makeDroneLayer(env, d.id, d.drift);
+          d.build(env, L);
+          L.level.gain.value = R.levels[d.id];
+        });
+        R.plan.forEach((p) => { if (p.t >= tp && p.t < tp + len && R.levels[p.ev.id] > 0) playAt(env, p.ev, p.t - tp, p); });
+        const rendered = await c.startRendering();
+        const skip = n - (bS - aS);
+        return Array.from({ length: ch }, (_, i) => rendered.getChannelData(i).slice(skip));
+      },
+    };
+  } catch (e) { useBufferCache(false); throw e; }
+}
+mountRender($("render"), { store, fileBase: "hacker-den", prepare: prepareRender });
 </script>
 </body>
 </html>
