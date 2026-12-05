@@ -329,20 +329,38 @@ EVENTS.forEach((ev) => {
   $(ev.id + "-now").addEventListener("click", () => playEvent(ev));
 });
 
+// Start builds everything on the first click. After that the button stops the sound (the audio clock is
+// suspended, so clips already playing pause too) and starts it again.
+let built = false, busy = false;
+function setNow(on) { EVENTS.forEach((ev) => { $(ev.id + "-now").disabled = !on; }); }
 $("start").addEventListener("click", async () => {
-  if (started) return;
-  $("start").disabled = true; $("start").textContent = "Starting...";
-  const c = getCtx();
-  await c.resume();
-  DRONE.forEach((g) => {
-    const L = makeDroneLayer(g.id, g.drift);
-    layerNodes[g.id] = L; g.build(c, L);
-    L.level.gain.value = gainOf(Number($(g.id).value));
-  });
-  await decodeAll(c);
-  started = true;
-  EVENTS.forEach((ev) => { $(ev.id + "-now").disabled = false; scheduleEvent(ev); });
-  $("start").textContent = "Sound is on";
+  if (busy) return;
+  busy = true;
+  try {
+    if (!built) {
+      $("start").disabled = true; $("start").textContent = "Starting...";
+      const c = getCtx();
+      await c.resume();
+      DRONE.forEach((g) => {
+        const L = makeDroneLayer(g.id, g.drift);
+        layerNodes[g.id] = L; g.build(c, L);
+        L.level.gain.value = gainOf(Number($(g.id).value));
+      });
+      await decodeAll(c);
+      built = true;
+      EVENTS.forEach((ev) => scheduleEvent(ev));
+      $("start").disabled = false;
+    } else if (started) {
+      started = false;
+      await ctx.suspend();
+      $("start").textContent = "Start sound"; $("start").classList.add("primary"); setNow(false);
+      return;
+    } else {
+      await ctx.resume();
+    }
+    started = true; setNow(true);
+    $("start").textContent = "Stop sound"; $("start").classList.remove("primary");
+  } finally { busy = false; $("start").disabled = false; }
 });
 </script>
 </body>
