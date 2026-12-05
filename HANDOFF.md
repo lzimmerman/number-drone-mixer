@@ -34,6 +34,7 @@ Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`.
 
 - `hacker-smoke.mjs`: 25 of 25 clips decode, start/stop/start/stop works with nothing built twice, no console errors.
 - `camp-smoke.mjs`: all events play (peak 0.10), the music alone peaks at 0.06 at its default, silence when its level is 0, the toggle works, no console errors.
+- A 35 minute camp render (everything on, events "busy") took 181 s (about 5 s a minute, so a 2 hour file takes about 10 minutes): 17 chunk edges with a worst step of 418 against a p99.9 step of 1748, wrap step 134. A 15 minute music-only render with the frost, winter and night (the longest tune) had no cut-off phrase. The crackle loop was 24 s and its loudest pop came back on that clock, so it is now 60 s with softer peaks.
 - Renders (5 and 6 minutes, many events "busy"): chunk-edge steps 52 to 376 against a p99.9 step of about 1000 (hacker 76 to 83 against 552), wrap steps 38 to 82. Hacker also in 22.05 kHz mono and in stereo, camp in 22.05 kHz mono: no errors. Camp music alone: silent for the first 10 s and the last 15 s, present between.
 - A render started while the live camp music plays does not disturb the live music.
 - Not tested: Firefox and Safari, the Chrome save dialog (`showSaveFilePicker`; the tests use the download fallback), renders over 6 minutes, a phone, and above all listening.
