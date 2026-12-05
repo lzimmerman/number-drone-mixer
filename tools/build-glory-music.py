@@ -92,11 +92,15 @@ const live = {
   stop() { clearInterval(liveTimer); liveTimer = null; },
 };
 
+// The longest a phrase can take from its start until its last note has died away: the most beats of any tune at its
+// slowest pace (and the night's slowdown), then the rest of up to 9 s, the last bass note (3.5 s) and the hall (3.2 s).
+const PHRASE_MAX = Math.ceil(Math.max(...TUNES.map((t) => t.bars.flat().reduce((sum, [, b]) => sum + b, 0) * t.pace[1] * 1.15)) + 9 + 7 + 2);
+
 // Whole phrases, one after another from time 0, for as long as one starts before `seconds` has passed.
 // Returns the sound, with its reverb's tail, and the time the last phrase ended.
 function renderGroup(sr, seconds, opts = {}) {
   const saved = snapshot();
-  const off = new OfflineAudioContext(2, Math.round(sr * (seconds + 90)), sr);   // a phrase takes a minute or so
+  const off = new OfflineAudioContext(2, Math.round(sr * (seconds + PHRASE_MAX)), sr);
   setUp(off);
   master.gain.value = MASTER_LEVEL;
   unease = 0; bus = null; newBus(); step = 0; nextPicks = null; lastTune = opts.lastTune || null;
@@ -107,6 +111,7 @@ function renderGroup(sr, seconds, opts = {}) {
   restore(saved);
   return off.startRendering().then((buf) => {
     const n = Math.min(buf.length, Math.round(sr * (end + 7)));
+    if (n < Math.round(sr * (end + 7))) console.warn('GloryMusic: a phrase ran past the end of its render buffer');
     return { left: buf.getChannelData(0).slice(0, n), right: buf.getChannelData(1).slice(0, n), contentEnd: end, lastTune: lastUsed };
   });
 }

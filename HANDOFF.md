@@ -4,7 +4,7 @@
 
 Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`. The last two have a Stop button and a Render button, and everything is committed (not pushed). Nobody has listened to the new work. Next steps:
 
-1. Listen to `camp.html`: the fire crackle, the wind, the balance of the layers, the harp level. If the crackle sounds thin, cut 3 to 5 CC0 fire recordings from Freesound (the API key is in `~/.zshrc`; follow `tools/build-samples.py` and `samples/SOURCES.md`) and add them as a clip layer.
+1. Listen to `camp.html` (I have not heard the fire crackle or the wind; the numbers pass, but how real the fire sounds is your judgment): the fire crackle, the wind, the balance of the layers, the harp level. If the crackle sounds thin, cut 3 to 5 CC0 fire recordings from Freesound (the API key is in `~/.zshrc`; follow `tools/build-samples.py` and `samples/SOURCES.md`) and add them as a clip layer.
 2. Listen to `hacker.html` (its 25 clips were chosen by title; delete weak ones from `samples/` and run `python3 tools/build-samples.py`) and to one rendered file of each page, including a seam.
 3. Run the pre-push check from the top-level CLAUDE.md, then push (GitHub Pages serves the folder).
 4. Optional: give `index.html` the shared `common.js` render code, and give both new pages saved mixes.
@@ -25,7 +25,7 @@ Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`.
 - A page gives `mountRender` a `prepare()` that plans the whole file and returns `renderChunk(aS, bS)`. Chunks are 120 s and start PRE seconds early (the lead-in is dropped). The first request is the seam: the sound just past the end of the file, blended into the start.
 - Each looped noise buffer is made once per render (`makeBuffer` cache) and started at `tp mod length`, so it has no step at a chunk edge. The slow drift, the static's tuning and the wandering filters are `Wander` plans. The hum and the whine are computed from the file time (`sineBuffer`), so their phase continues.
 - Events are planned once (time, clip, speed, pan, seed). Sounds made by the page take a seeded random generator, so a sound that falls in two chunks is the same in both.
-- Camp music: Glory's tunes ring on, so they cannot be cut into chunks. `GloryMusic.renderGroup` renders whole tunes (about 3 minutes) in their own offline context. `camp.html` keeps only the groups near the current chunk. Music starts after the seam length and stops (faded) before the last seam length, PRE and 2 s, so the loop wrap has no music to join.
+- Camp music: Glory's tunes ring on, so they cannot be cut into chunks. `GloryMusic.renderGroup` renders whole tunes (about 3 minutes) in their own offline context. `camp.html` holds only the groups near the current chunk in memory. Music starts after the seam length and stops (faded) before the last seam length, PRE and 2 s, so the loop wrap has no music to join.
 - Glory's code keeps its state in module variables. `renderGroup` schedules in one step and restores the variables before it waits, so a live performance survives a render (tested).
 - Live music: `GloryMusic.live` schedules 30 s ahead on a 500 ms timer (Glory uses 2 s), and does not stop when the tab is hidden.
 - Buttons: `Start sound` builds everything on the first click, then toggles `ctx.suspend()` / `ctx.resume()`. The event and drift timers check `started`.

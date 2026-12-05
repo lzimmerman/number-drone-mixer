@@ -32,6 +32,8 @@ await page.evaluate(() => {
   for (const id of ["c-wind", "c-leaves", "c-rumble", "c-crackle", "c-rain"]) { layerNodes[id].level.gain.value = 0; }
 });
 r.musicAlone = await peak(6000);
+// no event may fire during the silence check
+await page.evaluate(() => document.querySelectorAll("input[type=range]").forEach((e) => { if (e.id.endsWith("-f")) { e.value = 0; e.dispatchEvent(new Event("input", { bubbles: true })); } }));
 await page.evaluate(() => { layerNodes["c-music"].level.gain.value = 0; });
 r.silent = await peak(1500);
 await page.evaluate(() => { layerNodes["c-music"].level.gain.value = 1; });

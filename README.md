@@ -57,13 +57,12 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 
 ## Campfire Mixer
 
-`camp.html` is a third page, with a quiet camp at night. Open it the same way as `index.html`. It uses `common.js` and `glory-music.js`, which must stay in the same folder.
+`camp.html` is a third page, with a quiet camp at night. Open it the same way as `index.html`. It uses `common.js` and `glory-music.js`, which must be in the same folder.
 
 - **The camp** always plays: gentle wind, wind in the leaves, fire rumble, fire crackle, soft rain (off at first), and the harp tunes. The page makes all of these itself. It uses no recorded clips.
 - **Harp tunes:** these are the camp tunes from the game Glory, made by the page with the Web Audio API and never recorded. The page picks a tune by the season and the time of day, never the same tune twice running, and each tune varies a little every time it plays, so the music does not repeat. The **Tune**, **Season** and **Night** controls take effect from the next tune. Choose one tune to hear it alone.
 - **Now and then:** an ember snap, a log settling, an owl far off, and a distant bell. Each has a volume slider, a how-often slider, and a Play now button.
 - **Stop and render:** the Start button stops and starts the sound, and the **Render a sound file** panel writes a WAV file, as on the Hacker page. The music is rendered in groups of whole tunes, and it is silent for the first and last few seconds of a file, so that the file loops without a seam. Each render has its own performance of the tunes.
-- **Not checked by ear:** I have not heard the fire crackle or the wind. The numbers (levels, seams, steps at chunk edges) pass, but how real the fire sounds is your judgment. If the crackle sounds thin, the next step is a few public-domain recordings of a fire, cut and packed like the hacker clips.
 - **Updating the music:** `glory-music.js` is made from Glory's `src/ui/music.js` by `python3 tools/build-glory-music.py`. The script stops with an error if Glory's code no longer matches what it expects. Run it again after the tunes change in Glory, then commit the new file, because GitHub Pages cannot reach the glory folder. The first lines of `glory-music.js` name the Glory commit it came from.
 - **Tests:** `node tests/camp-smoke.mjs` starts the page, plays every event, checks that the music alone is audible, and stops and starts the sound. `node tests/render-page.mjs camp.html OUT.wav 6 busy` renders a file for `tests/analyze.py`.
 
