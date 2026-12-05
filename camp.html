@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campfire Mixer</title>
+<style>
+  :root {
+    --bg: #1c1d20;
+    --panel: #26282d;
+    --line: #4a4d55;
+    --text: #ffffff;
+    --dim: #d0d3da;
+    --gold: #ffc629;
+    --blue: #9ab3ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 24px 16px 64px;
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { color: var(--gold); font-size: 2rem; margin: 0 0 4px; }
+  h2 { color: var(--gold); font-size: 1.3rem; margin: 32px 0 8px; }
+  p.note { color: var(--dim); margin: 4px 0 12px; }
+  progress { width: 100%; height: 20px; accent-color: var(--gold); margin-top: 10px; }
+  input[type=number] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0;
+  }
+  button, select {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 16px; cursor: pointer;
+  }
+  button.primary { background: var(--gold); color: #1c1d20; border-color: var(--gold); font-weight: 700; }
+  button.small { padding: 2px 12px; font-size: 0.9rem; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 10px 0; }
+  .layer .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .layer .name { font-weight: 700; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .row label { min-width: 110px; color: var(--dim); }
+  input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; }
+  .row output { min-width: 9ch; text-align: right; color: var(--dim); }
+  .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Campfire Mixer</h1>
+  <p class="note">A fire, a gentle wind, soft rain, and now and then an owl or a distant bell. The page makes all of these itself, and it plays the harp tunes from the game Glory, which it also makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
+
+  <div class="top">
+    <button id="start" class="primary">Start sound</button>
+    <label><input type="checkbox" id="mono" checked> Play in mono</label>
+    <div class="row" style="flex:1; min-width:240px; margin:0">
+      <label for="master">Master</label>
+      <input type="range" id="master" min="0" max="100" value="60">
+      <output id="master-o"></output>
+    </div>
+  </div>
+
+  <h2>The camp (always on)</h2>
+  <div id="drone"></div>
+
+  <h2>Now and then</h2>
+  <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
+  <div id="events"></div>
+
+  <h2>Render a sound file</h2>
+  <div id="render"></div>
+  <p class="note">A render makes new music, so each file has its own performance of the tunes. The music stays silent for the first and last seconds of a file, so that the file can repeat without a seam.</p>
+</main>
+
+<script src="glory-music.js"></script>
+<script src="common.js"></script>
+<script>
+"use strict";
+
+const store = makeStore("dc.");
+let ctx = null, master = null, outNode = null, bus = null, started = false;
+
+function applyMono() {
+  if (!outNode) return;
+  outNode.channelCountMode = "explicit";
+  outNode.channelInterpretation = "speakers";
+  outNode.channelCount = $("mono").checked ? 1 : 2;
+}
+$("mono").checked = store.get("mono", "1") === "1";
+$("mono").addEventListener("change", () => { store.set("mono", $("mono").checked ? "1" : "0"); applyMono(); });
+
+// The output chain, the same for the live page and for a render: a limiter and the master volume.
+// The sounds that come now and then go through a bus of their own.
+function buildGraph(c, masterGain) {
+  const limiter = c.createDynamicsCompressor();
+  limiter.threshold.value = -12; limiter.ratio.value = 8; limiter.connect(c.destination);
+  const m = c.createGain(); m.gain.value = masterGain; m.connect(limiter);
+  const b = c.createGain(); b.connect(m);
+  return { limiter, master: m, bus: b };
+}
+function getCtx() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const g = buildGraph(ctx, Number($("master").value) / 100);
+    master = g.master; bus = g.bus; outNode = g.limiter; applyMono();
+  }
+  return ctx;
+}
+// What a sound is built into: the live page, or one chunk of a render (env.render is the plan for the file).
+function liveEnv() { const c = getCtx(); return { c, master, bus, tp: 0, len: Infinity, n: 0, render: null }; }
+const loopOffset = (env, seconds) => (env.render ? mod(env.tp, seconds) : 0);   // a looped buffer keeps its place across chunks
+
+function bindSlider(id, onInput, fmt) {
+  const el = $(id), out = $(id + "-o");
+  const saved = store.get(id, null);
+  if (saved !== null) el.value = saved;
+  const show = () => { if (out) out.textContent = fmt ? fmt(Number(el.value)) : el.value; };
+  el.addEventListener("input", () => { store.set(id, el.value); show(); onInput && onInput(Number(el.value)); });
+  show();
+}
+bindSlider("master", (v) => { if (master) master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05); });
+
+// ---------- the camp: layers that always play ----------
+const drift = []; // {gain, range}, for the live page
+function makeDroneLayer(env, id, range) {
+  const c = env.c;
+  const level = c.createGain(), dr = c.createGain();
+  dr.connect(level); level.connect(env.master); level.gain.value = 0;
+  if (env.render) env.render.wander[id].apply(dr.gain, env.tp, env.len);
+  else if (range > 0) drift.push({ gain: dr, range });
+  return { level, input: dr };
+}
+setInterval(() => {
+  if (!ctx || !started) return;
+  drift.forEach((d) => d.gain.gain.setTargetAtTime(rand(1 - d.range, 1), ctx.currentTime, 6));
+}, 8000);
+
+// A filter's cutoff that wanders slowly: the wind's tone changes as the gusts come and go.
+const FREQ = {
+  "c-wind": { init: 350, lo: 200, hi: 650, period: 9, tc: 5 },
+  "c-leaves": { init: 2200, lo: 1400, hi: 3600, period: 7, tc: 4 },
+  "c-rain": { init: 3000, lo: 2400, hi: 3800, period: 11, tc: 6 },
+};
+function wanderFreq(env, id, param) {
+  const f = FREQ[id];
+  if (env.render) { env.render.freq[id].apply(param, env.tp, env.len); return; }
+  param.value = f.init;
+  setInterval(() => param.setTargetAtTime(rand(f.lo, f.hi), env.c.currentTime, f.tc), f.period * 1000);
+}
+// A looped noise source, started where the file time says it should be.
+function noiseSource(env, key, seconds, brown, shape) {
+  const c = env.c;
+  const buf = makeBuffer(c, key, seconds, (d) => { fillNoise(d, brown); if (shape) shape(d, c.sampleRate); });
+  const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+  s.start(0, loopOffset(env, seconds));
+  return s;
+}
+function filter(c, type, hz, q) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; if (q) f.Q.value = q; return f; }
+
+// A fire's low roar is never steady: the noise swells and falls a few times a second.
+function flutter(d, sr) {
+  let a = 0, target = 0.5;
+  for (let i = 0; i < d.length; i++) {
+    if (i % Math.round(sr / 9) === 0) target = rand(0.25, 1);
+    a += (target - a) * 0.0006 * (44100 / sr);
+    d[i] *= 0.35 + a;
+  }
+}
+// One crackle: a very short burst of noise, dulled by a one-pole filter of random strength, dying away fast.
+function addPop(d, sr, t, amp, long) {
+  const start = Math.floor(t * sr), n = Math.floor(rand(0.0008, long ? 0.02 : 0.009) * sr), soft = rand(0.1, 0.92);
+  let x = 0;
+  for (let i = 0; i < n && start + i < d.length; i++) {
+    x = soft * x + (1 - soft) * (Math.random() * 2 - 1);
+    d[start + i] += amp * x * (1 - i / n) ** 2;
+  }
+}
+// Fire crackle: pops of all sizes (most are small), now and then in a quick run of several.
+function crackle(d, sr) {
+  const len = d.length / sr;
+  for (let t = rand(0.02, 0.2); t < len - 0.05; t += -Math.log(1 - Math.random()) * 0.22) {
+    const run = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 5) : 1;
+    for (let k = 0; k < run; k++) addPop(d, sr, t + k * rand(0.004, 0.035), (0.12 + 0.88 * Math.random() ** 3) * 1.6, Math.random() < 0.1);
+  }
+}
+
+const DRONE = [
+  { id: "c-wind", name: "Gentle wind", init: 40, drift: 0.75,
+    build(env, L) {
+      const s = noiseSource(env, "wind", 10, true);
+      const lp = filter(env.c, "lowpass", FREQ["c-wind"].init, 0.7);
+      wanderFreq(env, "c-wind", lp.frequency);
+      s.connect(lp); lp.connect(L.input);
+    } },
+  { id: "c-leaves", name: "Wind in the leaves", init: 30, drift: 0.85,
+    build(env, L) {
+      const s = noiseSource(env, "leaves", 8, false);
+      const hp = filter(env.c, "highpass", 700), bp = filter(env.c, "bandpass", FREQ["c-leaves"].init, 0.6);
+      wanderFreq(env, "c-leaves", bp.frequency);
+      const g = env.c.createGain(); g.gain.value = 0.7;
+      s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(L.input);
+    } },
+  { id: "c-rumble", name: "Fire rumble", init: 30, drift: 0.3,
+    build(env, L) {
+      const s = noiseSource(env, "rumble", 12, true, flutter);
+      const lp = filter(env.c, "lowpass", 230, 0.5);
+      const g = env.c.createGain(); g.gain.value = 0.9;
+      s.connect(lp); lp.connect(g); g.connect(L.input);
+    } },
+  { id: "c-crackle", name: "Fire crackle", init: 55, drift: 0.4,
+    build(env, L) {
+      const c = env.c, len = 24;
+      const s = c.createBufferSource(); s.buffer = makeBuffer(c, "crackle", len, (d) => crackle(d, c.sampleRate)); s.loop = true;
+      s.start(0, loopOffset(env, len));
+      const hp = filter(c, "highpass", 500);
+      s.connect(hp); hp.connect(L.input);
+    } },
+  { id: "c-rain", name: "Soft rain", init: 0, drift: 0.4,
+    build(env, L) {
+      const s = noiseSource(env, "rain", 8, false);
+      const hp = filter(env.c, "highpass", 600), bp = filter(env.c, "bandpass", FREQ["c-rain"].init, 0.3);
+      wanderFreq(env, "c-rain", bp.frequency);
+      s.connect(hp); hp.connect(bp); bp.connect(L.input);
+    } },
+  { id: "c-music", name: "Harp tunes (from Glory)", init: 55, drift: 0,
+    extra: `<div class="row"><label for="m-tune">Tune</label><select id="m-tune" style="flex:1"></select></div>
+      <div class="row"><label for="m-season">Season</label><select id="m-season" style="flex:1"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></div>
+      <div class="row"><label for="m-night">Time</label><label style="min-width:0; color:var(--text)"><input type="checkbox" id="m-night"> Night (the lullaby plays most often)</label></div>
+      <p class="note" style="margin:6px 0 0">With "Mixed", the page picks a tune by the season and the time, and never the same tune twice running. A change starts with the next tune.</p>`,
+    build(env, L) {
+      if (env.render) { // the music was rendered in whole phrases beforehand: see prepareRender
+        const m = env.music;
+        if (!m) return;
+        const b = env.c.createBuffer(2, env.n, env.c.sampleRate);
+        b.copyToChannel(m.left, 0); b.copyToChannel(m.right, 1);
+        const s = env.c.createBufferSource(); s.buffer = b; s.connect(L.input); s.start();
+        return;
+      }
+      GloryMusic.live.start(env.c, L.input, musicOptions());
+    } },
+];
+const musicOptions = () => ({ tune: $("m-tune").value || null, season: $("m-season").value, night: $("m-night").checked });
+
+// ---------- things that happen now and then ----------
+// A sound made by the page takes the time it starts and a random generator, so that a render, which may build
+// the same sound in two chunks, makes it the same way both times.
+function pop(c, dest, t, amp, rnd, ms) { // a short, dull burst of noise
+  const n = Math.max(8, Math.round(c.sampleRate * ms / 1000)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  const soft = 0.1 + rnd() * 0.8; let x = 0;
+  for (let i = 0; i < n; i++) { x = soft * x + (1 - soft) * (rnd() * 2 - 1); d[i] = x * (1 - i / n) ** 2; }
+  const s = c.createBufferSource(); s.buffer = b;
+  const g = c.createGain(); g.gain.value = amp;
+  s.connect(g); g.connect(dest); s.start(t);
+}
+function thud(c, dest, t, amp) { // a log settling: a low knock
+  const o = c.createOscillator(); o.type = "sine";
+  o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+  const g = c.createGain(); g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.35);
+}
+function emberSnap(c, dest, t0, rnd) { // one loud pop, and a few small ones after it
+  const t = t0 + 0.05;
+  pop(c, dest, t, 2.2, rnd, 14);
+  for (let k = 0, n = 1 + Math.floor(rnd() * 4); k < n; k++) pop(c, dest, t + 0.05 + rnd() * 0.5, 0.5 + rnd() * 0.8, rnd, 6 + rnd() * 6);
+}
+function logSettles(c, dest, t0, rnd) { // a knock, then a shower of small crackles
+  const t = t0 + 0.05;
+  thud(c, dest, t, 0.9);
+  pop(c, dest, t, 1.4, rnd, 25);
+  for (let k = 0, n = 8 + Math.floor(rnd() * 8); k < n; k++) pop(c, dest, t + 0.08 + rnd() * 0.9, 0.3 + rnd() * 1.0, rnd, 4 + rnd() * 9);
+}
+function owl(c, dest, t0, rnd) { // "hoo, hoo-hoo, hooo", far off
+  const f0 = 330 + rnd() * 70, lp = filter(c, "lowpass", 900);
+  lp.connect(dest);
+  let t = t0 + 0.05;
+  [[0.5, 0.0], [0.28, 0.1], [0.28, 0.12], [0.8, 0.3]].forEach(([len, gap], i) => {
+    t += gap + (i === 3 ? 0.15 : 0);
+    const o = c.createOscillator(); o.type = "sine";
+    o.frequency.setValueAtTime(f0 * 1.04, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.92, t + len);
+    const o2 = c.createOscillator(); o2.type = "sine"; o2.frequency.setValueAtTime(f0 * 2.08, t); o2.frequency.exponentialRampToValueAtTime(f0 * 1.84, t + len);
+    const g2 = c.createGain(); g2.gain.value = 0.25; o2.connect(g2);
+    const e = c.createGain();
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.3, t + 0.09);
+    e.gain.setValueAtTime(0.3, t + len * 0.55); e.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(e); g2.connect(e); e.connect(lp);
+    o.start(t); o.stop(t + len + 0.02); o2.start(t); o2.stop(t + len + 0.02);
+    t += len;
+  });
+}
+function bell(c, dest, t0, rnd) { // one soft, distant bell
+  const f = 420 + rnd() * 160, lp = filter(c, "lowpass", 1500);
+  lp.connect(dest);
+  const t = t0 + 0.05;
+  [[1, 0.5, 6], [2.0, 0.22, 4], [2.76, 0.2, 3], [4.07, 0.08, 2]].forEach(([r, a, dec]) => {
+    const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f * r;
+    const e = c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(a, t + 0.006);
+    e.gain.exponentialRampToValueAtTime(0.0005, t + dec);
+    o.connect(e); e.connect(lp); o.start(t); o.stop(t + dec + 0.05);
+  });
+}
+
+const EVENTS = [
+  { id: "e-snap", name: "Ember snap", init: 45, often: 45, synth: emberSnap },
+  { id: "e-log", name: "A log settles", init: 50, often: 20, synth: logSettles },
+  { id: "e-owl", name: "Owl, far off", init: 40, often: 12, synth: owl },
+  { id: "e-bell", name: "Distant bell", init: 35, often: 8, synth: bell },
+];
+
+// "How often" slider (0 to 100) to the average wait in seconds: never at 0, 5 minutes at 1, 10 seconds at 100.
+const meanWait = (v) => (v <= 0 ? Infinity : 300 * Math.pow(10 / 300, (v - 1) / 99));
+const oftenText = (v) => {
+  if (v <= 0) return "never";
+  const s = meanWait(v);
+  return s >= 90 ? "every ~" + Math.round(s / 60) + " min" : "every ~" + Math.round(s) + " s";
+};
+const nextWait = (v) => Math.max(1.5, -Math.log(1 - Math.random()) * meanWait(v)); // random, but about this often on average
+
+function makePlan() { return { pan: rand(-0.6, 0.6), seed: Math.floor(Math.random() * 2 ** 31) }; }
+function playAt(env, ev, t, plan) {
+  const c = env.c, R = env.render;
+  const level = c.createGain(); level.gain.value = R ? R.levels[ev.id] : gainOf(Number($(ev.id).value));
+  const pan = c.createStereoPanner();
+  pan.pan.value = plan.pan; level.connect(pan); pan.connect(env.bus);
+  ev.synth(c, level, t, mulberry32(plan.seed));
+}
+function playEvent(ev) {
+  const env = liveEnv();
+  playAt(env, ev, env.c.currentTime, makePlan());
+}
+function scheduleEvent(ev) {
+  const loop = () => {
+    const v = Number($(ev.id + "-f").value);
+    if (v <= 0) { setTimeout(loop, 2000); return; }
+    setTimeout(() => {
+      if (started && Number($(ev.id).value) > 0) playEvent(ev);
+      loop();
+    }, nextWait(v) * 1000);
+  };
+  loop();
+}
+
+// ---------- build the page ----------
+function layerBox(parent, html) { const d = document.createElement("div"); d.className = "layer"; d.innerHTML = html; $(parent).appendChild(d); }
+DRONE.forEach((g) => layerBox("drone", `<div class="head"><span class="name">${g.name}</span></div>
+  <div class="row"><label for="${g.id}">Volume</label><input type="range" id="${g.id}" min="0" max="100" value="${g.init}"><output id="${g.id}-o"></output></div>${g.extra || ""}`));
+EVENTS.forEach((ev) => {
+  layerBox("events", `<div class="head"><span class="name">${ev.name}</span><button class="small" id="${ev.id}-now" disabled>Play now</button></div>
+  <div class="row"><label for="${ev.id}">Volume</label><input type="range" id="${ev.id}" min="0" max="100" value="${ev.init}"><output id="${ev.id}-o"></output></div>
+  <div class="row"><label for="${ev.id}-f">How often</label><input type="range" id="${ev.id}-f" min="0" max="100" value="${ev.often}"><output id="${ev.id}-f-o"></output></div>`);
+});
+
+// The tune list, and the music settings, which take effect at once while the sound is on.
+$("m-tune").innerHTML = `<option value="">Mixed (by season and time)</option>` + GloryMusic.tunes.map((n) => `<option value="${n}">${n}</option>`).join("");
+$("m-tune").value = store.get("m-tune", ""); if ($("m-tune").value !== store.get("m-tune", "")) $("m-tune").value = "";
+$("m-season").value = store.get("m-season", "autumn");
+$("m-night").checked = store.get("m-night", "1") === "1";
+["m-tune", "m-season", "m-night"].forEach((id) => $(id).addEventListener("change", () => {
+  store.set(id, id === "m-night" ? ($(id).checked ? "1" : "0") : $(id).value);
+  if (started) GloryMusic.live.set(musicOptions());
+}));
+
+const layerNodes = {};
+DRONE.forEach((g) => bindSlider(g.id, (v) => { const L = layerNodes[g.id]; if (L) L.level.gain.setTargetAtTime(gainOf(v), ctx.currentTime, 0.05); }));
+EVENTS.forEach((ev) => {
+  bindSlider(ev.id);
+  bindSlider(ev.id + "-f", null, oftenText);
+  $(ev.id + "-now").addEventListener("click", () => playEvent(ev));
+});
+
+// Start builds everything on the first click. After that the button stops the sound (the audio clock is
+// suspended, so the music and the sounds already playing pause too) and starts it again.
+let built = false, busy = false;
+function setNow(on) { EVENTS.forEach((ev) => { $(ev.id + "-now").disabled = !on; }); }
+$("start").addEventListener("click", async () => {
+  if (busy) return;
+  busy = true;
+  try {
+    if (!built) {
+      $("start").disabled = true; $("start").textContent = "Starting...";
+      const env = liveEnv();
+      await env.c.resume();
+      DRONE.forEach((g) => {
+        const L = makeDroneLayer(env, g.id, g.drift);
+        layerNodes[g.id] = L; g.build(env, L);
+        L.level.gain.value = gainOf(Number($(g.id).value));
+      });
+      built = true;
+      EVENTS.forEach((ev) => scheduleEvent(ev));
+    } else if (started) {
+      started = false;
+      await ctx.suspend();
+      $("start").textContent = "Start sound"; $("start").classList.add("primary"); setNow(false);
+      return;
+    } else {
+      await ctx.resume();
+    }
+    started = true; setNow(true);
+    $("start").textContent = "Stop sound"; $("start").classList.remove("primary");
+  } finally { busy = false; $("start").disabled = false; }
+});
+
+// ---------- render to a WAV file ----------
+// The file is rendered in chunks with the browser's offline audio engine. Each chunk starts PRE seconds early,
+// so that filters and the limiter settle and no sound that began earlier is missed; those seconds are thrown away.
+// Everything that must carry across chunks is planned once for the whole file: the looped noise (made once and
+// started at the right place), the slow drift, the wandering filters, and the time and look of every event.
+// The music cannot be cut into chunks, because a tune's notes ring on. It is rendered in groups of whole
+// tunes, each in its own offline context. Only the groups near the chunk being made are kept in memory.
+const PRE = 14;   // seconds; longer than any sound that comes now and then
+async function prepareRender({ minutes, sr, ch, seam, msg }) {
+  useBufferCache(true);
+  try {
+    const total = minutes * 60, tEnd = total + seam + 40;
+    const R = { levels: {}, wander: {}, freq: {}, plan: [], masterGain: Number($("master").value) / 100 };
+    DRONE.forEach((g) => {
+      R.levels[g.id] = gainOf(Number($(g.id).value));
+      R.wander[g.id] = new Wander(1, 8, 6, () => rand(1 - g.drift, 1), tEnd);
+    });
+    for (const id in FREQ) { const f = FREQ[id]; R.freq[id] = new Wander(f.init, f.period, f.tc, () => rand(f.lo, f.hi), tEnd); }
+    EVENTS.forEach((ev) => {
+      R.levels[ev.id] = gainOf(Number($(ev.id).value));
+      const v = Number($(ev.id + "-f").value);
+      if (R.levels[ev.id] <= 0 || v <= 0) return;
+      for (let t = nextWait(v); t < tEnd; t += nextWait(v)) R.plan.push({ ev, t, ...makePlan() });
+    });
+    if (!Object.values(R.levels).some((x) => x > 0)) throw new Error("Every volume is at zero, so there is nothing to render.");
+
+    // The music: silent for the first and last seconds, so that the file loops without a seam.
+    const mopts = musicOptions(), mStart = seam + 2, mLimit = total - seam - PRE - 2;
+    const musicOn = R.levels["c-music"] > 0 && mLimit - mStart > 40;
+    let groups = [], musicEnd = mStart, musicDone = !musicOn, lastTune = null;
+    const ensureMusic = async (upTo) => {
+      while (!musicDone && musicEnd < Math.min(upTo, mLimit)) {
+        const seconds = Math.min(180, mLimit - musicEnd - 20);
+        if (seconds <= 0) { musicDone = true; break; }
+        msg(`Making the music (${Math.round(musicEnd / 60)} of ${minutes} minutes) …`);
+        const g = await GloryMusic.renderGroup(sr, seconds, { ...mopts, lastTune });
+        lastTune = g.lastTune;
+        const s0 = Math.round(musicEnd * sr);
+        for (let i = 0; i < g.left.length; i++) { // the last tune that fits is faded out at the limit
+          const f = Math.min(1, Math.max(0, (mLimit - (s0 + i) / sr) / 4));
+          if (f < 1) { g.left[i] *= f; g.right[i] *= f; }
+        }
+        groups.push({ s0, left: g.left, right: g.right });
+        musicEnd += g.contentEnd;
+      }
+    };
+    const musicSlice = async (tpS, n) => {
+      if (!musicOn || tpS / sr >= mLimit) return null;
+      await ensureMusic((tpS + n) / sr);
+      groups = groups.filter((g) => g.s0 + g.left.length > tpS);
+      const out = { left: new Float32Array(n), right: new Float32Array(n) };
+      let any = false;
+      for (const g of groups) {
+        const from = Math.max(0, g.s0 - tpS), to = Math.min(n, g.s0 + g.left.length - tpS);
+        for (let i = from; i < to; i++) { out.left[i] += g.left[i + tpS - g.s0]; out.right[i] += g.right[i + tpS - g.s0]; any = true; }
+      }
+      return any ? out : null;
+    };
+
+    return {
+      dispose() { useBufferCache(false); groups = []; },
+      async renderChunk(aS, bS) {
+        const tpS = aS - PRE * sr, n = bS - tpS, tp = tpS / sr, len = n / sr;
+        const music = await musicSlice(tpS, n);
+        const c = new OfflineCtx(ch, n, sr);
+        const g = buildGraph(c, R.masterGain);
+        const env = { c, master: g.master, bus: g.bus, tp, len, n, render: R, music };
+        DRONE.forEach((d) => {
+          if (R.levels[d.id] <= 0) return;
+          const L = makeDroneLayer(env, d.id, d.drift);
+          d.build(env, L);
+          L.level.gain.value = R.levels[d.id];
+        });
+        R.plan.forEach((p) => { if (p.t >= tp && p.t < tp + len && R.levels[p.ev.id] > 0) playAt(env, p.ev, p.t - tp, p); });
+        const rendered = await c.startRendering();
+        const skip = n - (bS - aS);
+        return Array.from({ length: ch }, (_, i) => rendered.getChannelData(i).slice(skip));
+      },
+    };
+  } catch (e) { useBufferCache(false); throw e; }
+}
+mountRender($("render"), { store, fileBase: "campfire", prepare: prepareRender });
+</script>
+</body>
+</html>
