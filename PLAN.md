@@ -20,7 +20,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - `index.html`: a landing page that links the three pages.
 - `number-station.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
 - `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 generated in the browser), speaker-tone filter. Start/Stop button, Render panel.
-- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, a recorded fire, rain, a recorded brook, surf, crickets, recorded dripping, an air conditioner, steady noise with a colour slider, harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 6 events (ember snap, log settles, owl, bell, wind chimes, thunder). Everything is generated in the browser except the three recordings (`camp-samples/`, packed into `camp-samples.js` by `tools/build-camp-samples.py`; credits in `camp-samples/SOURCES.md`). Start/Stop button, Render panel.
+- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, a recorded fire, rain, a recorded brook, surf, crickets, recorded dripping, steady noise with a colour slider, harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 6 events (ember snap, log settles, owl, bell, wind chimes, thunder). Everything is generated in the browser except the three recordings (`camp-samples/`, packed into `camp-samples.js` by `tools/build-camp-samples.py`; credits in `camp-samples/SOURCES.md`). Start/Stop button, Render panel.
 - `engine.js`: `createMixer(cfg)`, shared by `hacker.html` and `camp.html`: the output graph, Start/Stop, the layer and event sliders, scheduling, and the chunked render. A page supplies its layers, events and hooks (`graph`, `decode`, `planClip`, `playClip`, `eventNote`, `render.start/wanders/finish`). Tests reach it through `mx` (`mx.ctx`, `mx.master`, `mx.layerNodes`, `mx.started`, `mx.playEvent`).
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `harp-music.js`: made by `tools/build-harp-music.py` from the author's music source (`../glory/src/ui/music.js`). The script fails if that code no longer matches. The source is not changed.
@@ -74,7 +74,7 @@ Groups, as a first guess:
 
 - **Air and water:** wind, leaves, rain, a brook, surf, steady noise, dripping, thunder.
 - **Night:** crickets, the owl, wind chimes, frogs and loons (when added).
-- **Room and machine:** air conditioner, room tone, static.
+- **Room and machine:** air conditioner (mixer only), room tone, static.
 - **Fire:** fire rumble, fire crackle, ember snap, a log settles.
 - **Hums and tones:** mains hum and fan, the low hum with grit and throb, CRT whine.
 - **Signals and voice:** buzzer, number voice, Morse beeps, the interval tune, dial tones, a radio sweep.
@@ -97,7 +97,7 @@ What it needs:
 
 The fire crackle loop is now 120 seconds with a lower cap on the loudest pop. At 24 and then 60 seconds its loudest pop returned on that clock, which the render analysis showed as a step recurring at the loop length.
 
-**Chosen after listening, and done:** an air conditioner (a layer: fan rush and mains hum in a 120 second loop; it winds down, clicks off, stays off about 16 seconds, then starts again) and wind chimes (a sound now and then: three to six struck tubes from a pentatonic set). Loudness alone at slider 40: air conditioner rms 340 (wind 460), chimes peak 1700 before the gain change. A 5 minute busy render had chunk-edge steps of 107 and 140 and a wrap step of 4; the air conditioner alone had a wrap step of 23.
+**Chosen after listening, and done:** an air conditioner (now only in the mixer, in `sounds-mixer.js`; a layer: fan rush and mains hum in a 120 second loop; it winds down, clicks off, stays off about 16 seconds, then starts again) and wind chimes (a sound now and then: three to six struck tubes from a pentatonic set). Loudness alone at slider 40: air conditioner rms 340 (wind 460), chimes peak 1700 before the gain change. A 5 minute busy render had chunk-edge steps of 107 and 140 and a wrap step of 4; the air conditioner alone had a wrap step of 23.
 
 **Still to choose from** (the user picks one or two more; air conditioner and wind chimes are taken):
 

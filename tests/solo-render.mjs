@@ -11,7 +11,7 @@ await page.addInitScript(() => { window.showSaveFilePicker = undefined; });
 await page.goto(new URL("../" + page_file, import.meta.url).href);
 await page.evaluate((ids) => document.querySelectorAll("input[type=range]").forEach((e) => {
   const base = e.id.replace(/-f$/, ""), isOften = e.id.endsWith("-f");
-  if (!/^[cden]-/.test(e.id) || e.id.endsWith("colour")) return;
+  if (!/^[cdenx]-/.test(e.id) || e.id.endsWith("colour")) return;
   e.value = ids.includes(base) ? (isOften ? 80 : 40) : (isOften ? e.value : 0);
   e.dispatchEvent(new Event("input", { bubbles: true }));
 }), id.split(","));

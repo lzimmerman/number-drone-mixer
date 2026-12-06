@@ -17,7 +17,7 @@ const start = await page.evaluate(() => ({
 await page.click("#start");
 await page.waitForFunction(() => document.getElementById("start").textContent === "Stop sound", null, { timeout: 30000 });
 const r = await page.evaluate(async () => {
-  for (const id of ["c-wind", "c-crickets", "d-room", "d-static", "c-music", "c-firerec", "n-hum", "n-buzz"]) { const el = document.getElementById(id); el.value = 40; el.dispatchEvent(new Event("input", { bubbles: true })); }
+  for (const id of ["c-wind", "c-crickets", "d-room", "d-static", "c-music", "c-firerec", "n-hum", "n-buzz", "x-ac"]) { const el = document.getElementById(id); el.value = 40; el.dispatchEvent(new Event("input", { bubbles: true })); }
   const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
   for (const ev of events) mx.playEvent(ev);
   const peaks = [];

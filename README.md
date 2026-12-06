@@ -68,7 +68,7 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 
 - **The camp** always plays: gentle wind, wind in the leaves, fire rumble, fire crackle, and the harp tunes. The page generates all of these in the browser.
 - **Recordings:** the brook, the dripping and a second fire (Fire (recording)) are short CC0 recordings from Freesound, joined end to start so that they repeat without a break. The credits are in `camp-samples/SOURCES.md`. Everything else on the page is generated in the browser.
-- **Off at first:** soft rain, a brook, surf, crickets, dripping, the recorded fire, an air conditioner, and steady noise. Raise a slider to hear one. The **Colour** slider on steady noise blends three kinds of noise: brown is deep, like a distant waterfall; pink is even, like steady rain; white is bright, like a hiss. A render uses the colour you have set when you press Render.
+- **Off at first:** soft rain, a brook, surf, crickets, dripping, the recorded fire, and steady noise. Raise a slider to hear one. The **Colour** slider on steady noise blends three kinds of noise: brown is deep, like a distant waterfall; pink is even, like steady rain; white is bright, like a hiss. A render uses the colour you have set when you press Render.
 - **Harp tunes:** these are generated in the browser with the Web Audio API and never recorded. The page picks a tune by the season and the time of day, never the same tune twice running, and each tune varies a little every time it plays, so the music does not repeat. The **Tune**, **Season** and **Night** controls take effect from the next tune. Choose one tune to hear it alone.
 - **Now and then:** an ember snap, a log settling, an owl far off, a distant bell, and distant thunder (rare, with a long, low roll). Each has a volume slider, a how-often slider, and a Play now button.
 - **Saved mixes:** the **Saved mixes** panel works as in `number-station.html` (see below). A mix covers every slider, the tune, the season and the night box, and **Export all** writes `campfire-mixes.json`.
@@ -83,8 +83,9 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 - **Group volume:** one slider for each group scales every sound in it, the always-on layers and the sounds that come now and then. A saved mix and a render include the group sliders.
 - **Sleep timer:** choose a time from 15 minutes to 3 hours. The sound fades out over the last 30 seconds and then stops. The timer counts while the sound plays, so stopping the sound cancels it, and the next Start begins it again. A render does not use it, because a file has a fixed length.
 - **Speaker tone:** the slider muffles the computer and radio sounds that come now and then.
+- **Only in the mixer:** an air conditioner (a fan's rush and a mains hum that winds down, clicks off for a while, and starts again). It is in `sounds-mixer.js`, the file for sounds that are not on the other pages.
 - **From the number station:** the low hum (with its pitch, grit and throb), the buzzer, the interval tune and the Morse beeps. The voice reading numbers is not in the mixer, because it uses the browser's speech, which cannot be saved to a file. It stays on `number-station.html`.
-- **Files:** it loads the same files as the pages it draws from, plus `engine.js`, `sounds-camp.js`, `sounds-hacker.js` and `sounds-station.js`.
+- **Files:** it loads the same files as the pages it draws from, plus `engine.js`, `sounds-camp.js`, `sounds-hacker.js`, `sounds-station.js` and `sounds-mixer.js`.
 
 ## Saved settings
 

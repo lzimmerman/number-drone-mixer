@@ -103,18 +103,19 @@
 <script src="sounds-camp.js"></script>
 <script src="sounds-hacker.js"></script>
 <script src="sounds-station.js"></script>
+<script src="sounds-mixer.js"></script>
 <script>
 "use strict";
 
 const store = makeStore("dx.");
 const clips = {};   // one store of decoded clips for both sets of sounds (their names do not overlap)
-const C = createCampSounds(store, clips), H = createHackerSounds(store, clips), N = createStationSounds(store);
+const C = createCampSounds(store, clips), H = createHackerSounds(store, clips), N = createStationSounds(store), M = createMixerSounds(store);
 
 // Every sound at zero to begin with, in groups.
 const ORDER = ["Air and water", "Fire", "Night", "Room and machine", "Radio", "Signals", "Computers", "Music"];
 const byGroup = (a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group);   // the sort keeps the order inside a group
 const quiet = (list) => list.map((s) => ({ ...s, init: 0 })).sort(byGroup);
-const layers = quiet(C.layers.concat(H.layers, N.layers)), events = quiet(C.events.concat(H.events, N.events));
+const layers = quiet(C.layers.concat(H.layers, N.layers, M.layers)), events = quiet(C.events.concat(H.events, N.events, M.events));
 
 const mx = createMixer({
   store, layers, events, groups: true, clips,
