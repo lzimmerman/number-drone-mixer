@@ -8,7 +8,7 @@ Three pages make calm background sound in the browser, each with sliders, a Star
 
 | Page | Mood | Sounds |
 |---|---|---|
-| `index.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
+| `number-station.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
 | `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 made by the page) |
 | `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, harp tunes from Glory, and 4 sounds now and then |
 
@@ -16,14 +16,15 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 ## What exists
 
-- `index.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
+- `index.html`: a landing page that links the three pages.
+- `number-station.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
 - `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 made by the page), speaker-tone filter. Start/Stop button, Render panel.
 - `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, Glory harp tunes with tune/season/night controls), 4 events (ember snap, log settles, owl, bell), all made by the page. Start/Stop button, Render panel.
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
 - `to-phone.sh`: WAV to m4a or mp3.
-- `tests/`: `run.sh` (index.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `index-mixes.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
+- `tests/`: `run.sh` (number-station.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `index-mixes.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
 
 ## How the render of the new pages works
 
@@ -46,7 +47,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - A render started while the live camp music plays does not disturb the live music.
 - Not tested: Firefox and Safari, the Chrome save dialog (`showSaveFilePicker`; the tests use the download fallback), renders over 6 minutes, a phone, and above all listening.
 
-## Notes on index.html
+## Notes on number-station.html
 
 - Live mix: drift gain feeds a level gain (slider squared), then master and a limiter. Track sliders use a decibel curve (`levelGain`, 60 dB range).
 - `humMix()` turns Grit and Throb into gains. `Looper` schedules overlapping track copies about 30 s ahead with equal-power fades. Saved mixes are `dm.presets` in `localStorage`. `renderRange` renders 120 s chunks with 12 s of lead-in, with the tracks and the hum mixed in JavaScript so that they continue across chunks.
@@ -78,9 +79,9 @@ What it needs:
 
 - **A sound library.** Each sound becomes an entry with a name, a group, its settings and a `build(env)` function, as the layer lists in `hacker.html` and `camp.html` already are. The pages then list which entries they use and at what level. Moving the code into one file (`sounds.js`) is the main work, and each page's render keeps working through the same `env` object.
 - **One file format** for saved mixes that names its sounds, and still loads the files that exist now.
-- **Decisions:** how the number voice fits (it uses the browser's speech and cannot be rendered); whether `index.html` moves to the shared render code first; whether a mix lists only the sounds it uses.
+- **Decisions:** how the number voice fits (it uses the browser's speech and cannot be rendered); whether `number-station.html` moves to the shared render code first; whether a mix lists only the sounds it uses.
 
-**In the meantime** (to discuss): move the current number-station page to its own file, for example `number-station.html`, and make `index.html` a short landing page that links the three pages now and the master mixer later. This changes the published root address, so the README links, `tests/run.sh` and `tests/render.mjs` would change with it. The browser's saved settings use the prefix `dm.` and would not be lost.
+**Done in the meantime:** the number-station page moved to `number-station.html`, and `index.html` is now a landing page that links the three pages (and can link the master mixer later). The saved settings use the prefix `dm.` and are not affected.
 
 ## New sounds to consider (brainstorm)
 

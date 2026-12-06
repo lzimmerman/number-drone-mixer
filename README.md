@@ -2,7 +2,7 @@
 
 Drone Mixer is a single web page that makes calm background sound in the style of a shortwave number station. It generates static, a low hum, a buzzer, a voice reading numbers, a short tune, and Morse beeps, and you set the level of each one with a slider. It needs no server, no installation, and no network connection. If you like, you can also add up to three audio files of your own, which the page plays in a loop alongside the generated sounds. It works in the same spirit as myNoise.
 
-Two more pages in the same folder work the same way: `hacker.html` (a hacker room from the 80s and 90s) and `camp.html` (a campfire at night, with harp tunes from the game Glory). Their links are under **Use it**, and their sections are below.
+Drone Mixer is now three pages, and `index.html` links them. This section and most of the others describe the number station, `number-station.html`. Two more pages in the same folder work the same way: `hacker.html` (a hacker room from the 80s and 90s) and `camp.html` (a campfire at night, with harp tunes from the game Glory). Their links are under **Use it**, and their sections are below.
 
 Laura Zimmerman made this project with Claude Code.
 
@@ -10,13 +10,14 @@ Laura Zimmerman made this project with Claude Code.
 
 You can try the pages without downloading anything:
 
-- Number station: https://lzimmerman.github.io/number-drone-mixer/
+- All three, with links: https://lzimmerman.github.io/number-drone-mixer/
+- Number station: https://lzimmerman.github.io/number-drone-mixer/number-station.html
 - Hacker Den Mixer: https://lzimmerman.github.io/number-drone-mixer/hacker.html
 - Campfire Mixer: https://lzimmerman.github.io/number-drone-mixer/camp.html
 
-To run a page from your own computer, follow these steps. The steps use `index.html`; the other two pages open the same way.
+To run a page from your own computer, follow these steps. `index.html` is a small page that links the three. The steps below use `number-station.html`; the other two pages open the same way.
 
-1. Open `index.html` in a browser. On a Mac, run `open index.html`. On Windows, run `start index.html`. On Linux, run `xdg-open index.html`. You can also double-click the file.
+1. Open `number-station.html` in a browser. On a Mac, run `open number-station.html`. On Windows, run `start number-station.html`. On Linux, run `xdg-open number-station.html`. You can also double-click the file.
 2. Click **Start sound**.
 3. Raise the sliders of the sounds you want, and lower the others, until the mix sounds right. Only the static and the hum start at an audible volume.
 
@@ -51,24 +52,24 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 
 ## Hacker Den Mixer
 
-`hacker.html` is a second page with an 80s and 90s hacker-room mood. Open it the same way as `index.html`.
+`hacker.html` is a second page with an 80s and 90s hacker-room mood. Open it the same way as `number-station.html`.
 
 - **The room** always plays: mains hum and fan (50 or 60 Hz), room tone, radio static, line crackle, and an optional 15.7 kHz CRT whine.
 - **Now and then** sounds play at random times: modem, floppy drive, hard drive, dot-matrix printer, keyboard, relay clicks, shortwave radio, a number station, a Minitel chirp and typewriter bell, phone dialing, and a radio tuning sweep. The last two are made by the page. Each has a volume slider, a how-often slider, and a Play now button. The speaker tone slider muffles all of them.
 - **The clips** are in `samples/`, cut from public-domain and CC0 files on Wikimedia Commons (see `samples/SOURCES.md`). `tools/build-samples.py` packs them into `samples.js`, which the page loads, so the page still works without a server. Run the script again after you add or delete a clip.
 - **Stop and start:** the **Start sound** button turns into **Stop sound**. Stopping pauses everything, including clips that are playing, and the Play now buttons are disabled until you start again.
-- **Render:** the **Render a sound file** panel at the end of the page writes the mix to a WAV file, as `index.html` does (see below). It plans every random event for the whole file, so a clip that crosses a two-minute chunk boundary is the same clip on both sides. The render drops the 15.7 kHz whine in the 22.05 kHz format, which cannot hold it.
-- **Saved mixes:** a **Saved mixes** panel works as in `index.html` (see below). A mix covers every slider and the mains choice, and **Export all** writes `hacker-den-mixes.json`.
+- **Render:** the **Render a sound file** panel at the end of the page writes the mix to a WAV file, as `number-station.html` does (see below). It plans every random event for the whole file, so a clip that crosses a two-minute chunk boundary is the same clip on both sides. The render drops the 15.7 kHz whine in the 22.05 kHz format, which cannot hold it.
+- **Saved mixes:** a **Saved mixes** panel works as in `number-station.html` (see below). A mix covers every slider and the mains choice, and **Export all** writes `hacker-den-mixes.json`.
 - **Tests:** `node tests/index-mixes.mjs` and `node tests/mixes-test.mjs` check the saved mixes of the three pages (save, load, delete, export, import, a file from the wrong page, a reload). `node tests/hacker-smoke.mjs` loads the page in headless Chrome, plays every event once, stops and starts the sound, and reports errors. `node tests/render-page.mjs hacker.html OUT.wav 5 busy` renders a file for `tests/analyze.py` to check.
 
 ## Campfire Mixer
 
-`camp.html` is a third page, with a quiet camp at night. Open it the same way as `index.html`. It uses `common.js` and `glory-music.js`, which must be in the same folder.
+`camp.html` is a third page, with a quiet camp at night. Open it the same way as `number-station.html`. It uses `common.js` and `glory-music.js`, which must be in the same folder.
 
 - **The camp** always plays: gentle wind, wind in the leaves, fire rumble, fire crackle, soft rain (off at first), and the harp tunes. The page makes all of these itself. It uses no recorded clips.
 - **Harp tunes:** these are the camp tunes from the game Glory, made by the page with the Web Audio API and never recorded. The page picks a tune by the season and the time of day, never the same tune twice running, and each tune varies a little every time it plays, so the music does not repeat. The **Tune**, **Season** and **Night** controls take effect from the next tune. Choose one tune to hear it alone.
 - **Now and then:** an ember snap, a log settling, an owl far off, and a distant bell. Each has a volume slider, a how-often slider, and a Play now button.
-- **Saved mixes:** the **Saved mixes** panel works as in `index.html` (see below). A mix covers every slider, the tune, the season and the night box, and **Export all** writes `campfire-mixes.json`.
+- **Saved mixes:** the **Saved mixes** panel works as in `number-station.html` (see below). A mix covers every slider, the tune, the season and the night box, and **Export all** writes `campfire-mixes.json`.
 - **Stop and render:** the Start button stops and starts the sound, and the **Render a sound file** panel writes a WAV file, as on the Hacker page. The music is rendered in groups of whole tunes, and it is silent for the first and last few seconds of a file, so that the file loops without a seam. A render takes about 5 seconds for each minute of the file, so a two-hour file takes about 10 minutes. Each render has its own performance of the tunes.
 - **Updating the music:** `glory-music.js` is made from Glory's `src/ui/music.js` by `python3 tools/build-glory-music.py`. The script stops with an error if Glory's code no longer matches what it expects. Run it again after the tunes change in Glory, then commit the new file, because GitHub Pages cannot reach the glory folder. The first lines of `glory-music.js` name the Glory commit it came from.
 - **Tests:** `node tests/camp-smoke.mjs` starts the page, plays every event, checks that the music alone is audible, and stops and starts the sound. `node tests/render-page.mjs camp.html OUT.wav 6 busy` renders a file for `tests/analyze.py`.
@@ -114,7 +115,7 @@ A mono render mixes a stereo track down to one channel, so both ears hear the wh
 
 ## Put it on your phone
 
-A two-hour WAV is large. Convert it to a small file first with `to-phone.sh`, which is in the same folder as `index.html`. On a Mac it uses the built-in `afconvert` program. On Windows (in WSL or Git Bash) and on Linux it uses `ffmpeg`, so install that first:
+A two-hour WAV is large. Convert it to a small file first with `to-phone.sh`, which is in the same folder as `number-station.html`. On a Mac it uses the built-in `afconvert` program. On Windows (in WSL or Git Bash) and on Linux it uses `ffmpeg`, so install that first:
 
 ```
 ./to-phone.sh drone-mix-120min.wav            # m4a (AAC), 96 kbps; afconvert on a Mac, ffmpeg elsewhere
@@ -148,6 +149,6 @@ This suits drones, rooms, and noise. It blends two unrelated moments, so it does
 ## Other systems
 
 - **Browsers:** the page was tested only in Chrome on a Mac. It uses standard Web Audio features, so Edge, Firefox, and Safari should work, but they are untested. Chrome and Edge write a rendered file straight to disk. Other browsers build it in memory first.
-- **Windows and Linux:** open `index.html` as described above. Use `ffmpeg` instead of `afconvert` to make a small file for a phone. The command `ffmpeg -i drone-mix.wav -c:a aac -b:a 96k drone-mix.m4a` does what `to-phone.sh` does.
+- **Windows and Linux:** open `number-station.html` as described above. Use `ffmpeg` instead of `afconvert` to make a small file for a phone. The command `ffmpeg -i drone-mix.wav -c:a aac -b:a 96k drone-mix.m4a` does what `to-phone.sh` does.
 - **Voices:** the speech voices come from the operating system, so the list and the sound of each voice differ between Mac, Windows, Linux, and Android.
 - **Tests:** the render tests in `tests/` need Node.js, Chrome, and Python with numpy. The `tests/README.md` file has the steps.

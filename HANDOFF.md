@@ -8,7 +8,7 @@ Everything is committed. The last push was `6df23c4` (saved mixes for the hacker
 
 1. Read `PLAN.md`, then `git log origin/main..` to see what is not pushed.
 2. The user is testing the three pages on GitHub Pages and will report. Fix what they find before starting anything new.
-3. Open question for the user: move the number-station page to its own file, with `index.html` as a landing page, as the first step toward the master mixer (see `PLAN.md`, "Master mixer").
+3. The number-station page is now `number-station.html`, and `index.html` is a landing page. Old links to the root address land on the landing page.
 4. Then the choices in `PLAN.md`, "Next steps".
 
 ## Half done

@@ -1,5 +1,5 @@
 "use strict";
-// Shared by hacker.html and camp.html. (index.html still has its own copy of the render code.)
+// Shared by hacker.html and camp.html. (number-station.html still has its own copy of the render code.)
 // A classic script, not a module, so the pages work when opened from a file.
 
 // ---------- small helpers ----------
@@ -228,7 +228,7 @@ function mountRender(box, options) {
 
 // ---------- saved mixes ----------
 // Puts the Saved mixes panel into box: save, load and delete mixes in the browser's local storage, and export
-// them all to a file or import them from one. The file format is the one index.html writes, with the name of
+// them all to a file or import them from one. The file format is the one number-station.html writes, with the name of
 // the page added, so that a file from one page is not loaded into another.
 // options: store, page (a short name), fileName, sliders / selects / checks (lists of element ids).
 function mountMixes(box, options) {

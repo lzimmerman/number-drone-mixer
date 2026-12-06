@@ -1,4 +1,4 @@
-// Saved-mix test for index.html (the other two pages are covered by mixes-test.mjs): save, load, export, delete,
+// Saved-mix test for number-station.html (the other two pages are covered by mixes-test.mjs): save, load, export, delete,
 // import, a junk file, and the mixes surviving a reload. usage: node index-mixes.mjs
 import { chromium } from "playwright-core";
 import fs from "node:fs";
@@ -8,7 +8,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mixes-"));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
 const problems = []; page.on("pageerror", (e) => problems.push(e.message)); page.on("console", (m) => { if (["error","warning"].includes(m.type())) problems.push(m.text()); }); page.on("dialog", (d) => d.accept());
-await page.goto(new URL("../index.html", import.meta.url).href);
+await page.goto(new URL("../number-station.html", import.meta.url).href);
 const set = (id, v) => page.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, [id, v]);
 const get = (id) => page.evaluate((id) => document.getElementById(id).value, id);
 const ids = await page.$$eval("input[type=range]", (e) => e.map((x) => x.id).filter((i) => i.startsWith("g-")));

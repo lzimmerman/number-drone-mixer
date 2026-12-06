@@ -3,7 +3,7 @@
 import { chromium } from "playwright-core";
 import { fileURLToPath } from "node:url";
 const [audio, out, minutes, xfade] = process.argv.slice(2);
-const page_url = new URL("../index.html", import.meta.url).href;
+const page_url = new URL("../number-station.html", import.meta.url).href;
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const ctx = await browser.newContext({ acceptDownloads: true });
 const page = await ctx.newPage();
