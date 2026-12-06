@@ -30,6 +30,11 @@ function createMixer(cfg) {
   let ctx = null, outNode = null, started = false, built = false, busy = false;
   const live = { master: null, bus: null, speakerBus: null, graph: null };
   const drift = []; // {gain, range}, for the live page
+  // With groups, a slider for each group (in #groups) scales the volume of every sound in it.
+  const groupNames = cfg.groups ? [...new Set(layers.concat(events).map((s) => s.group))] : [];
+  const groupId = (name) => "grp-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  mx.groupIds = groupNames.map(groupId);
+  const groupLevel = (s) => (cfg.groups && s.group ? gainOf(Number($(groupId(s.group)).value)) : 1);
   Object.defineProperties(mx, {
     drifting: { get: () => drift.length }, ctx: { get: () => ctx }, started: { get: () => started },
     master: { get: () => live.master }, bus: { get: () => live.bus }, graph: { get: () => live.graph },
@@ -58,6 +63,9 @@ function createMixer(cfg) {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const g = makeGraph(ctx, Number($("master").value) / 100, null);
+      if ($("sleep")) { // a fade node between the master volume and the limiter, for the sleep timer (live only)
+        sleepFade = ctx.createGain(); g.master.disconnect(); g.master.connect(sleepFade); sleepFade.connect(g.limiter);
+      }
       live.master = g.master; live.bus = g.bus; live.speakerBus = g.speakerBus; live.graph = g; outNode = g.limiter; applyMono();
     }
     return ctx;
@@ -109,7 +117,7 @@ function createMixer(cfg) {
   }
   function playAt(env, ev, t, plan) {
     const c = env.c, R = env.render;
-    const level = c.createGain(); level.gain.value = R ? R.levels[ev.id] : gainOf(Number($(ev.id).value));
+    const level = c.createGain(); level.gain.value = R ? R.levels[ev.id] : gainOf(Number($(ev.id).value)) * groupLevel(ev);
     const pan = c.createStereoPanner();
     pan.pan.value = plan.pan; level.connect(pan); pan.connect(ev.speaker && env.speakerBus ? env.speakerBus : env.bus);   // a sound marked `speaker` goes through the page's old-speaker filter
     if (ev.synth) ev.synth(c, level, t, mulberry32(plan.seed));
@@ -146,9 +154,17 @@ function createMixer(cfg) {
     <div class="row"><label for="${ev.id}">Volume</label><input type="range" id="${ev.id}" min="0" max="100" value="${ev.init}"><output id="${ev.id}-o"></output></div>
     <div class="row"><label for="${ev.id}-f">How often</label><input type="range" id="${ev.id}-f" min="0" max="100" value="${ev.often}"><output id="${ev.id}-f-o"></output></div>`);
   });
+  groupNames.forEach((name) => {
+    const d = document.createElement("div"); d.className = "row";
+    d.innerHTML = `<label for="${groupId(name)}">${name}</label><input type="range" id="${groupId(name)}" min="0" max="100" value="100"><output id="${groupId(name)}-o"></output>`;
+    $("groups").appendChild(d);
+  });
   // The page binds its own extra controls after this call (the rest, after the layers exist).
   mx.bindControls = () => {
-    layers.forEach((g) => bindSlider(g.id, (v) => { const L = mx.layerNodes[g.id]; if (L) L.level.gain.setTargetAtTime(gainOf(v), ctx.currentTime, 0.05); }));
+    layers.forEach((g) => bindSlider(g.id, (v) => { const L = mx.layerNodes[g.id]; if (L) L.level.gain.setTargetAtTime(gainOf(v) * groupLevel(g), ctx.currentTime, 0.05); }));
+    groupNames.forEach((name) => bindSlider(groupId(name), () => {
+      layers.forEach((g) => { const L = mx.layerNodes[g.id]; if (L && g.group === name) L.level.gain.setTargetAtTime(gainOf(Number($(g.id).value)) * groupLevel(g), ctx.currentTime, 0.05); });
+    }));
     events.forEach((ev) => {
       bindSlider(ev.id);
       bindSlider(ev.id + "-f", null, oftenText);
@@ -171,22 +187,56 @@ function createMixer(cfg) {
         layers.forEach((g) => {
           const L = makeDroneLayer(env, g.id, g.drift);
           mx.layerNodes[g.id] = L; g.build(env, L);
-          L.level.gain.value = gainOf(Number($(g.id).value));
+          L.level.gain.value = gainOf(Number($(g.id).value)) * groupLevel(g);
         });
         built = true;
         events.forEach((ev) => scheduleEvent(ev));
       } else if (started) {
-        started = false;
-        await ctx.suspend();
-        $("start").textContent = "Start sound"; $("start").classList.add("primary"); setNow(false);
+        if ($("sleep")) sleepClear();
+        await stopSound();
         return;
       } else {
+        if (sleepFade) { sleepFade.fading = false; sleepFade.gain.cancelScheduledValues(0); sleepFade.gain.value = 1; }
         await ctx.resume();
       }
       started = true; setNow(true);
       $("start").textContent = "Stop sound"; $("start").classList.remove("primary");
+      if ($("sleep")) sleepArm();
     } finally { busy = false; $("start").disabled = false; }
   });
+
+  // ---------- the sleep timer (live only): the sound fades out over the last 30 seconds, then stops ----------
+  // It needs a select #sleep (minutes, 0 for off) and an output #sleep-left on the page. It counts while the sound plays.
+  const FADE = 30;
+  let sleepFade = null, sleepEnd = null, sleepTick = null;
+  function stopSound() {
+    started = false;
+    $("start").textContent = "Start sound"; $("start").classList.add("primary"); setNow(false);
+    return ctx.suspend();
+  }
+  function sleepClear() { clearInterval(sleepTick); sleepTick = null; sleepEnd = null; if (sleepFade) { sleepFade.gain.cancelScheduledValues(0); sleepFade.gain.value = 1; } if ($("sleep-left")) $("sleep-left").textContent = ""; }
+  function sleepArm() {
+    sleepClear();
+    const min = Number($("sleep").value);
+    if (!min || !started) return;
+    sleepEnd = Date.now() + min * 60000;
+    sleepTick = setInterval(async () => {
+      const left = (sleepEnd - Date.now()) / 1000;
+      if (left > 0) {
+        $("sleep-left").textContent = left >= 90 ? Math.ceil(left / 60) + " min left" : Math.ceil(left) + " s left";
+        if (left <= FADE && sleepFade && sleepFade.gain.value === 1 && !sleepFade.fading) { sleepFade.fading = true; sleepFade.gain.setValueAtTime(1, ctx.currentTime); sleepFade.gain.linearRampToValueAtTime(0, ctx.currentTime + left); }
+        return;
+      }
+      clearInterval(sleepTick); sleepTick = null;
+      await stopSound();
+      sleepClear(); if (sleepFade) sleepFade.fading = false;
+      $("sleep-left").textContent = "Stopped by the timer.";
+    }, 1000);
+  }
+  if ($("sleep")) {
+    $("sleep").value = store.get("sleep", "0"); if ($("sleep").value !== store.get("sleep", "0")) $("sleep").value = "0";
+    $("sleep").addEventListener("change", () => { store.set("sleep", $("sleep").value); if (sleepFade) sleepFade.fading = false; sleepArm(); });
+  }
 
   // ---------- render to a WAV file ----------
   // The file is rendered in chunks with the browser's offline audio engine. Each chunk starts `pre` seconds early,
@@ -202,12 +252,12 @@ function createMixer(cfg) {
       if (hooks.start) await hooks.start(R, info);
       if (cfg.decode) await cfg.decode(new OfflineCtx(1, 1, sr), R.clips);
       layers.forEach((g) => {
-        R.levels[g.id] = gainOf(Number($(g.id).value));
+        R.levels[g.id] = gainOf(Number($(g.id).value)) * groupLevel(g);
         R.wander[g.id] = new Wander(1, 8, 6, () => rand(1 - g.drift, 1), tEnd);
       });
       if (hooks.wanders) hooks.wanders(R, tEnd);
       events.forEach((ev) => {
-        R.levels[ev.id] = gainOf(Number($(ev.id).value));
+        R.levels[ev.id] = gainOf(Number($(ev.id).value)) * groupLevel(ev);
         const v = Number($(ev.id + "-f").value);
         if (R.levels[ev.id] <= 0 || v <= 0) return;
         for (let t = nextWait(v); t < tEnd; t += nextWait(v)) R.plan.push({ ev, t, ...makePlan(ev, R.clips) });

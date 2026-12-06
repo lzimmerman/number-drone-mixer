@@ -57,7 +57,7 @@
 <body>
 <main>
   <h1>Master Mixer</h1>
-  <p class="note">Every sound from the campfire and the hacker room, in groups. All volumes start at zero: raise the ones you want. Put a fire, an owl and a modem in one mix if you like. Everything runs in this browser tab. Not every sound is here yet: the number station's voice and Morse are still on their own page.</p>
+  <p class="note">Every sound from the campfire, the hacker room and the number station, in groups. All volumes start at zero: raise the ones you want. Put a fire, an owl and a modem in one mix if you like. Everything runs in this browser tab. The number station's voice is not here, because it uses the browser's speech, which cannot be saved to a file. It stays on its own page.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -70,6 +70,15 @@
   </div>
   <div class="row"><label for="tone">Speaker tone</label><input type="range" id="tone" min="0" max="100" value="55"><output id="tone-o"></output></div>
   <p class="note">The tone slider muffles the computer and radio sounds that come now and then, as if they came through a small old speaker.</p>
+
+  <div class="row"><label for="sleep">Sleep timer</label>
+    <select id="sleep"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select>
+    <output id="sleep-left" style="min-width:9ch"></output></div>
+  <p class="note">The sound fades out over the last 30 seconds and then stops. The timer counts while the sound plays.</p>
+
+  <h2>Group volume</h2>
+  <p class="note">Each slider scales every sound in its group, both the always-on layers and the sounds that come now and then. Use it to turn a whole group up or down while keeping the balance inside it.</p>
+  <div id="groups"></div>
 
   <h2>Always on</h2>
   <div id="drone"></div>
@@ -93,30 +102,31 @@
 <script src="engine.js"></script>
 <script src="sounds-camp.js"></script>
 <script src="sounds-hacker.js"></script>
+<script src="sounds-station.js"></script>
 <script>
 "use strict";
 
 const store = makeStore("dx.");
 const clips = {};   // one store of decoded clips for both sets of sounds (their names do not overlap)
-const C = createCampSounds(store, clips), H = createHackerSounds(store, clips);
+const C = createCampSounds(store, clips), H = createHackerSounds(store, clips), N = createStationSounds(store);
 
 // Every sound at zero to begin with, in groups.
-const ORDER = ["Air and water", "Fire", "Night", "Room and machine", "Radio", "Computers", "Music"];
+const ORDER = ["Air and water", "Fire", "Night", "Room and machine", "Radio", "Signals", "Computers", "Music"];
 const byGroup = (a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group);   // the sort keeps the order inside a group
 const quiet = (list) => list.map((s) => ({ ...s, init: 0 })).sort(byGroup);
-const layers = quiet(C.layers.concat(H.layers)), events = quiet(C.events.concat(H.events));
+const layers = quiet(C.layers.concat(H.layers, N.layers)), events = quiet(C.events.concat(H.events, N.events));
 
 const mx = createMixer({
   store, layers, events, groups: true, clips,
   decode: async (c, into) => { await C.decode(c, into); await H.decode(c, into); },
   graph: H.graph, eventNote: H.eventNote, planClip: H.planClip, playClip: H.playClip,
-  render: mergeRender([C.render, H.render]),
+  render: mergeRender([C.render, H.render, N.render]),
 });
-C.setup(mx); H.setup(mx);
+C.setup(mx); H.setup(mx); N.setup(mx);
 mx.bindControls();
 
 mountMixes($("mixes"), { store, page: "mixer", fileName: "master-mixer-mixes.json",
-  sliders: ["master"].concat(C.mix.sliders, H.mix.sliders, layers.map((g) => g.id), events.flatMap((ev) => [ev.id, ev.id + "-f"])),
+  sliders: ["master"].concat(mx.groupIds, C.mix.sliders, H.mix.sliders, N.mix.sliders, layers.map((g) => g.id), events.flatMap((ev) => [ev.id, ev.id + "-f"])),
   selects: C.mix.selects.concat(H.mix.selects), checks: C.mix.checks.concat(H.mix.checks) });
 mountRender($("render"), { store, fileBase: "master-mixer", prepare: mx.prepareRender });
 </script>

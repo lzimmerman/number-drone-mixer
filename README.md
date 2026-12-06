@@ -78,7 +78,13 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 
 ## Master Mixer
 
-`mixer.html` is a fourth page with every sound from `camp.html` and `hacker.html` in one list, in seven groups (air and water, fire, night, room and machine, radio, computers, music). Every volume starts at zero, so you raise the sounds you want and can mix any of them. It has its own saved settings and mixes (`dx.`), its own export file (`master-mixer-mixes.json`) and a render panel. The speaker tone slider applies to the computer and radio sounds that come now and then. The number station's voice and Morse are not in it yet. It loads the same files as the two pages it draws from, plus `engine.js`, `sounds-camp.js` and `sounds-hacker.js`.
+`mixer.html` is a fourth page with every sound from `camp.html`, `hacker.html` and the number station in one list, in eight groups (air and water, fire, night, room and machine, radio, signals, computers, music). Every volume starts at zero, so you raise the sounds you want and can mix any of them: a fire, an owl and a modem together, for example. It has its own saved settings and mixes (`dx.`), its own export file (`master-mixer-mixes.json`) and a render panel.
+
+- **Group volume:** one slider for each group scales every sound in it, the always-on layers and the sounds that come now and then. A saved mix and a render include the group sliders.
+- **Sleep timer:** choose a time from 15 minutes to 3 hours. The sound fades out over the last 30 seconds and then stops. The timer counts while the sound plays, so stopping the sound cancels it, and the next Start begins it again. A render does not use it, because a file has a fixed length.
+- **Speaker tone:** the slider muffles the computer and radio sounds that come now and then.
+- **From the number station:** the low hum (with its pitch, grit and throb), the buzzer, the interval tune and the Morse beeps. The voice reading numbers is not in the mixer, because it uses the browser's speech, which cannot be saved to a file. It stays on `number-station.html`.
+- **Files:** it loads the same files as the pages it draws from, plus `engine.js`, `sounds-camp.js`, `sounds-hacker.js` and `sounds-station.js`.
 
 ## Saved settings
 
