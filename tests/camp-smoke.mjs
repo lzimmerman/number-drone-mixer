@@ -12,15 +12,15 @@ await page.goto(url);
 await page.click("#start");
 await page.waitForFunction(() => document.getElementById("start").textContent === "Stop sound", null, { timeout: 30000 });
 const peak = (ms) => page.evaluate(async (ms) => {
-  const an = ctx.createAnalyser(); an.fftSize = 2048; master.connect(an);
+  const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
   let p = 0;
   for (let i = 0; i < ms / 100; i++) { await new Promise((r) => setTimeout(r, 100)); const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); p = Math.max(p, ...d.map(Math.abs)); }
   master.disconnect(an);
   return +p.toFixed(3);
 }, ms);
-const r = { state: await page.evaluate(() => ctx.state) };
+const r = { state: await page.evaluate(() => mx.ctx.state) };
 r.all = await page.evaluate(async () => {
-  const an = ctx.createAnalyser(); an.fftSize = 2048; master.connect(an);
+  const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
   for (const ev of EVENTS) playEvent(ev);
   let p = 0;
   for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 250)); const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); p = Math.max(p, ...d.map(Math.abs)); }
@@ -42,7 +42,7 @@ const states = [];
 for (let i = 0; i < 4; i++) {
   await page.click("#start");
   await page.waitForFunction((want) => document.getElementById("start").textContent === want, i % 2 === 0 ? "Start sound" : "Stop sound", { timeout: 5000 });
-  states.push(await page.evaluate(() => ({ ctx: ctx.state, started, now: !document.getElementById("e-snap-now").disabled })));
+  states.push(await page.evaluate(() => ({ ctx: mx.ctx.state, started: mx.started, now: !document.getElementById("e-snap-now").disabled })));
 }
 const toggleOk = states.every((s, i) => (i % 2 === 0 ? s.ctx === "suspended" && !s.started && !s.now : s.ctx === "running" && s.started && s.now));
 r.toggle = toggleOk ? "ok" : states;

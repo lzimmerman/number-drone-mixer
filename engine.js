@@ -1,0 +1,235 @@
+"use strict";
+// The engine that hacker.html and camp.html share (and the master mixer will use): the audio graph, the Start/Stop
+// button, the layer and event sliders, the sounds that come now and then, and the chunked render.
+// A page gives it a list of layers (always on) and events (now and then), and a few hooks for what is its own.
+//
+// createMixer({
+//   store,                       the page's makeStore(...)
+//   layers, events,              the sound lists; a layer is {id, name, init, drift, extra, build(env, L)}
+//                                and an event is {id, name, init, often, synth(c, dest, t, rnd) or a clip list}
+//   graph(c, masterGain, R)      optional: the output chain, as {limiter, master, bus, ...}; R is the render plan, or null when live
+//   clips                        optional: the object the page keeps decoded clips in (for the live page)
+//   decode(c, into)              optional, async: decode the page's clips for context c into `into`
+//   planClip(ev, available)      optional: what a clip event needs in its plan ({clip, rate}); drawn before the pan and seed
+//   playClip(env, ev, t, plan, level)   optional: play a clip event at time t into the node `level`
+//   eventNote(ev)                optional: extra HTML for an event's heading
+//   render: {                    optional hooks for the render
+//     start(R, info)             async, before anything is planned (the clips are decoded after it, with cfg.decode)
+//     wanders(R, tEnd)           plan more slow changes for the whole file
+//     finish(R, info)            async: after the plan; returns {pre, chunk(tpS, n), dispose()}: the lead-in in seconds, extra
+//                                properties of each chunk's env (async), and a clean-up
+//   }
+// })
+// It returns {ctx, master, bus, graph, started, layerNodes, clips, liveEnv, bindSlider, playEvent, prepareRender}
+// (ctx, master, bus, graph and started are read through getters, because they change).
+function createMixer(cfg) {
+  const { store, layers, events } = cfg;
+  const mx = { layerNodes: {}, clips: cfg.clips || {} };
+  let ctx = null, outNode = null, started = false, built = false, busy = false;
+  const live = { master: null, bus: null, graph: null };
+  const drift = []; // {gain, range}, for the live page
+  Object.defineProperties(mx, {
+    ctx: { get: () => ctx }, started: { get: () => started },
+    master: { get: () => live.master }, bus: { get: () => live.bus }, graph: { get: () => live.graph },
+  });
+
+  function applyMono() {
+    if (!outNode) return;
+    outNode.channelCountMode = "explicit";
+    outNode.channelInterpretation = "speakers";
+    outNode.channelCount = $("mono").checked ? 1 : 2;
+  }
+  $("mono").checked = store.get("mono", "1") === "1";
+  $("mono").addEventListener("change", () => { store.set("mono", $("mono").checked ? "1" : "0"); applyMono(); });
+
+  // The output chain, the same for the live page and for a render: a limiter and the master volume.
+  // The sounds that come now and then go through a bus of their own.
+  function defaultGraph(c, masterGain) {
+    const limiter = c.createDynamicsCompressor();
+    limiter.threshold.value = -12; limiter.ratio.value = 8; limiter.connect(c.destination);
+    const m = c.createGain(); m.gain.value = masterGain; m.connect(limiter);
+    const b = c.createGain(); b.connect(m);
+    return { limiter, master: m, bus: b };
+  }
+  const makeGraph = (c, masterGain, R) => (cfg.graph || defaultGraph)(c, masterGain, R);
+  function getCtx() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const g = makeGraph(ctx, Number($("master").value) / 100, null);
+      live.master = g.master; live.bus = g.bus; live.graph = g; outNode = g.limiter; applyMono();
+    }
+    return ctx;
+  }
+  // What a sound is built into: the live page, or one chunk of a render (env.render is the plan for the file).
+  const liveEnv = () => ({ c: getCtx(), master: live.master, bus: live.bus, tp: 0, len: Infinity, n: 0, render: null });
+  mx.liveEnv = liveEnv;
+
+  function bindSlider(id, onInput, fmt) {
+    const el = $(id), out = $(id + "-o");
+    const saved = store.get(id, null);
+    if (saved !== null) el.value = saved;
+    const show = () => { if (out) out.textContent = fmt ? fmt(Number(el.value)) : el.value; };
+    el.addEventListener("input", () => { store.set(id, el.value); show(); onInput && onInput(Number(el.value)); });
+    show();
+  }
+  mx.bindSlider = bindSlider;
+  bindSlider("master", (v) => { if (live.master) live.master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05); });
+
+  // ---------- the layers that always play ----------
+  function makeDroneLayer(env, id, range) {
+    const c = env.c;
+    const level = c.createGain(), dr = c.createGain();
+    dr.connect(level); level.connect(env.master); level.gain.value = 0;
+    if (env.render) env.render.wander[id].apply(dr.gain, env.tp, env.len);
+    else if (range > 0) drift.push({ gain: dr, range });
+    return { level, input: dr };
+  }
+  setInterval(() => {
+    if (!ctx || !started) return;
+    drift.forEach((d) => d.gain.gain.setTargetAtTime(rand(1 - d.range, 1), ctx.currentTime, 6));
+  }, 8000);
+
+  // ---------- the sounds that come now and then ----------
+  // "How often" slider (0 to 100) to the average wait in seconds: never at 0, 5 minutes at 1, 10 seconds at 100.
+  const meanWait = (v) => (v <= 0 ? Infinity : 300 * Math.pow(10 / 300, (v - 1) / 99));
+  const oftenText = (v) => {
+    if (v <= 0) return "never";
+    const s = meanWait(v);
+    return s >= 90 ? "every ~" + Math.round(s / 60) + " min" : "every ~" + Math.round(s) + " s";
+  };
+  const nextWait = (v) => Math.max(1.5, -Math.log(1 - Math.random()) * meanWait(v)); // random, but about this often on average
+
+  // What one occurrence of an event will sound like: a clip and its speed (for a clip event), where in the stereo
+  // field, and a seed for the sounds the page makes.
+  function makePlan(ev, available) {
+    const clip = cfg.planClip ? cfg.planClip(ev, available) : {};
+    return { ...clip, pan: rand(-0.6, 0.6), seed: Math.floor(Math.random() * 2 ** 31) };
+  }
+  function playAt(env, ev, t, plan) {
+    const c = env.c, R = env.render;
+    const level = c.createGain(); level.gain.value = R ? R.levels[ev.id] : gainOf(Number($(ev.id).value));
+    const pan = c.createStereoPanner();
+    pan.pan.value = plan.pan; level.connect(pan); pan.connect(env.bus);
+    if (ev.synth) ev.synth(c, level, t, mulberry32(plan.seed));
+    else if (cfg.playClip) cfg.playClip(env, ev, t, plan, level);
+  }
+  function playEvent(ev) {
+    const env = liveEnv();
+    playAt(env, ev, env.c.currentTime, makePlan(ev, mx.clips));
+  }
+  mx.playEvent = playEvent;
+  function scheduleEvent(ev) {
+    const loop = () => {
+      const v = Number($(ev.id + "-f").value);
+      if (v <= 0) { setTimeout(loop, 2000); return; }
+      setTimeout(() => {
+        if (started && Number($(ev.id).value) > 0) playEvent(ev);
+        loop();
+      }, nextWait(v) * 1000);
+    };
+    loop();
+  }
+
+  // ---------- build the page ----------
+  function layerBox(parent, html) { const d = document.createElement("div"); d.className = "layer"; d.innerHTML = html; $(parent).appendChild(d); }
+  layers.forEach((g) => layerBox("drone", `<div class="head"><span class="name">${g.name}</span></div>
+    <div class="row"><label for="${g.id}">Volume</label><input type="range" id="${g.id}" min="0" max="100" value="${g.init}"><output id="${g.id}-o"></output></div>${g.extra || ""}`));
+  events.forEach((ev) => {
+    const note = cfg.eventNote ? cfg.eventNote(ev) : "";
+    layerBox("events", `<div class="head"><span class="name">${ev.name}${note}</span><button class="small" id="${ev.id}-now" disabled>Play now</button></div>
+    <div class="row"><label for="${ev.id}">Volume</label><input type="range" id="${ev.id}" min="0" max="100" value="${ev.init}"><output id="${ev.id}-o"></output></div>
+    <div class="row"><label for="${ev.id}-f">How often</label><input type="range" id="${ev.id}-f" min="0" max="100" value="${ev.often}"><output id="${ev.id}-f-o"></output></div>`);
+  });
+  // The page binds its own extra controls after this call (the rest, after the layers exist).
+  mx.bindControls = () => {
+    layers.forEach((g) => bindSlider(g.id, (v) => { const L = mx.layerNodes[g.id]; if (L) L.level.gain.setTargetAtTime(gainOf(v), ctx.currentTime, 0.05); }));
+    events.forEach((ev) => {
+      bindSlider(ev.id);
+      bindSlider(ev.id + "-f", null, oftenText);
+      $(ev.id + "-now").addEventListener("click", () => playEvent(ev));
+    });
+  };
+
+  // Start builds everything on the first click. After that the button stops the sound (the audio clock is
+  // suspended, so the music and the sounds already playing pause too) and starts it again.
+  const setNow = (on) => events.forEach((ev) => { $(ev.id + "-now").disabled = !on; });
+  $("start").addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (!built) {
+        $("start").disabled = true; $("start").textContent = "Starting...";
+        const env = liveEnv();
+        await env.c.resume();
+        if (cfg.decode) await cfg.decode(env.c, mx.clips);
+        layers.forEach((g) => {
+          const L = makeDroneLayer(env, g.id, g.drift);
+          mx.layerNodes[g.id] = L; g.build(env, L);
+          L.level.gain.value = gainOf(Number($(g.id).value));
+        });
+        built = true;
+        events.forEach((ev) => scheduleEvent(ev));
+      } else if (started) {
+        started = false;
+        await ctx.suspend();
+        $("start").textContent = "Start sound"; $("start").classList.add("primary"); setNow(false);
+        return;
+      } else {
+        await ctx.resume();
+      }
+      started = true; setNow(true);
+      $("start").textContent = "Stop sound"; $("start").classList.remove("primary");
+    } finally { busy = false; $("start").disabled = false; }
+  });
+
+  // ---------- render to a WAV file ----------
+  // The file is rendered in chunks with the browser's offline audio engine. Each chunk starts `pre` seconds early,
+  // so that filters and the limiter settle and no sound that began earlier is missed; those seconds are thrown away.
+  // Everything that must carry across chunks is planned once for the whole file: the looped noise (made once and
+  // started at the right place), the slow drift, and the time and look of every event. The page's hooks add the rest.
+  mx.prepareRender = async function prepareRender({ minutes, sr, ch, seam, msg }) {
+    useBufferCache(true);
+    try {
+      const total = minutes * 60, tEnd = total + seam + 40, hooks = cfg.render || {};
+      const info = { minutes, sr, ch, seam, msg, total, tEnd };
+      const R = { levels: {}, wander: {}, plan: [], clips: {}, masterGain: Number($("master").value) / 100 };
+      if (hooks.start) await hooks.start(R, info);
+      if (cfg.decode) await cfg.decode(new OfflineCtx(1, 1, sr), R.clips);
+      layers.forEach((g) => {
+        R.levels[g.id] = gainOf(Number($(g.id).value));
+        R.wander[g.id] = new Wander(1, 8, 6, () => rand(1 - g.drift, 1), tEnd);
+      });
+      if (hooks.wanders) hooks.wanders(R, tEnd);
+      events.forEach((ev) => {
+        R.levels[ev.id] = gainOf(Number($(ev.id).value));
+        const v = Number($(ev.id + "-f").value);
+        if (R.levels[ev.id] <= 0 || v <= 0) return;
+        for (let t = nextWait(v); t < tEnd; t += nextWait(v)) R.plan.push({ ev, t, ...makePlan(ev, R.clips) });
+      });
+      if (!Object.values(R.levels).some((x) => x > 0)) throw new Error("Every volume is at zero, so there is nothing to render.");
+      const fin = (hooks.finish ? await hooks.finish(R, info) : null) || {};
+      const PRE = fin.pre;
+      return {
+        dispose() { useBufferCache(false); if (fin.dispose) fin.dispose(); },
+        async renderChunk(aS, bS) {
+          const tpS = aS - PRE * sr, n = bS - tpS, tp = tpS / sr, len = n / sr;
+          const extra = fin.chunk ? await fin.chunk(tpS, n) : {};
+          const c = new OfflineCtx(ch, n, sr);
+          const g = makeGraph(c, R.masterGain, R);
+          const env = { c, master: g.master, bus: g.bus, tp, len, n, render: R, ...extra };
+          layers.forEach((d) => {
+            if (R.levels[d.id] <= 0) return;
+            const L = makeDroneLayer(env, d.id, d.drift);
+            d.build(env, L);
+            L.level.gain.value = R.levels[d.id];
+          });
+          R.plan.forEach((p) => { if (p.t >= tp && p.t < tp + len && R.levels[p.ev.id] > 0) playAt(env, p.ev, p.t - tp, p); });
+          const rendered = await c.startRendering();
+          const skip = n - (bS - aS);
+          return Array.from({ length: ch }, (_, i) => rendered.getChannelData(i).slice(skip));
+        },
+      };
+    } catch (e) { useBufferCache(false); throw e; }
+  };
+  return mx;
+}

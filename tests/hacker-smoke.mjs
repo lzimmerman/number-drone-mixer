@@ -11,9 +11,9 @@ await page.goto(url);
 await page.click("#start");
 await page.waitForFunction(() => document.getElementById("start").textContent === "Stop sound", null, { timeout: 30000 });
 const r = await page.evaluate(async () => {
-  const out = { clips: Object.keys(buffers).length, expected: Object.keys(SAMPLES).length, state: ctx.state };
+  const out = { clips: Object.keys(buffers).length, expected: Object.keys(SAMPLES).length, state: mx.ctx.state };
   // measure the output of the master gain while every event plays
-  const an = ctx.createAnalyser(); an.fftSize = 2048; master.connect(an);
+  const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
   for (const ev of EVENTS) playEvent(ev);
   const peaks = [];
   for (let i = 0; i < 8; i++) {
@@ -30,7 +30,7 @@ const states = [];
 for (let i = 0; i < 4; i++) {
   await page.click("#start");
   await page.waitForFunction((want) => document.getElementById("start").textContent === want, i % 2 === 0 ? "Start sound" : "Stop sound", { timeout: 5000 });
-  states.push(await page.evaluate(() => ({ ctx: ctx.state, started, now: !document.getElementById("e-modem-now").disabled })));
+  states.push(await page.evaluate(() => ({ ctx: mx.ctx.state, started: mx.started, now: !document.getElementById("e-modem-now").disabled })));
 }
 const after = await page.evaluate(() => ({ layers: Object.keys(layerNodes).length, drift: drift.length }));
 const toggleOk = states.every((s, i) => (i % 2 === 0 ? s.ctx === "suspended" && !s.started && !s.now : s.ctx === "running" && s.started && s.now))

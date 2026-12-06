@@ -41,6 +41,8 @@ function makeBuffer(c, key, seconds, fill) { // a mono buffer of the given lengt
   const b = c.createBuffer(1, n, c.sampleRate); b.copyToChannel(d, 0);
   return b;
 }
+// A looped buffer keeps its place across the chunks of a render.
+const loopOffset = (env, seconds) => (env.render ? mod(env.tp, seconds) : 0);
 const noiseBuffer = (c, key, seconds, brown) => makeBuffer(c, key, seconds, (d) => fillNoise(d, brown));
 
 // ---------- planned random changes ----------
