@@ -10,7 +10,7 @@ Three pages make calm background sound in the browser, each with sliders, a Star
 |---|---|---|
 | `number-station.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
 | `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 generated in the browser) |
-| `mixer.html` | Master mixer: every sound of the camp, hacker and station sets, grouped, all at zero, with group volumes and a sleep timer | the sounds of `sounds-camp.js`, `sounds-hacker.js` and `sounds-station.js`; the number station's voice is not in it |
+| `mixer.html` | Master mixer: every sound of the camp, hacker and station sets, grouped, all at zero, with group volumes and a sleep timer | the sounds of `sounds-camp.js`, `sounds-hacker.js` and `sounds-station.js`; the generated number voice is not in it; a recorded voice (four short CC0 clips, `mixer-samples/`) is |
 | `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, a brook, surf, crickets, dripping, steady noise (brown to white), harp tunes, and 5 sounds now and then (including thunder) |
 
 All three are on GitHub Pages. The user has listened to the live pages and found them good; nobody has yet listened to a rendered file of the two new pages, or tried them on a phone.

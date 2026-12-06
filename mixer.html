@@ -57,7 +57,7 @@
 <body>
 <main>
   <h1>Master Mixer</h1>
-  <p class="note">Every sound from the campfire, the hacker room and the number station, in groups. All volumes start at zero: raise the ones you want. Put a fire, an owl and a modem in one mix if you like. Everything runs in this browser tab. The number station's voice is not here, because it uses the browser's speech, which cannot be saved to a file. It stays on its own page.</p>
+  <p class="note">Every sound from the campfire, the hacker room and the number station, in groups. All volumes start at zero: raise the ones you want. Put a fire, an owl and a modem in one mix if you like. Everything runs in this browser tab. The number station's spoken voice is a set of short recordings, because the browser's own speech cannot be saved to a file. The page with the generated voice is still on its own page.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -98,6 +98,7 @@
 <script src="harp-music.js"></script>
 <script src="camp-samples.js"></script>
 <script src="samples.js"></script>
+<script src="mixer-samples.js"></script>
 <script src="common.js"></script>
 <script src="engine.js"></script>
 <script src="sounds-camp.js"></script>
@@ -119,9 +120,9 @@ const layers = quiet(C.layers.concat(H.layers, N.layers, M.layers)), events = qu
 
 const mx = createMixer({
   store, layers, events, groups: true, clips,
-  decode: async (c, into) => { await C.decode(c, into); await H.decode(c, into); },
+  decode: async (c, into) => { await C.decode(c, into); await H.decode(c, into); await M.decode(c, into); },
   graph: H.graph, eventNote: H.eventNote, planClip: H.planClip, playClip: H.playClip,
-  render: mergeRender([C.render, H.render, N.render]),
+  render: mergeRender([C.render, H.render, N.render, M.render]),
 });
 C.setup(mx); H.setup(mx); N.setup(mx);
 mx.bindControls();

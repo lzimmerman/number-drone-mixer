@@ -57,5 +57,5 @@ const sleepOk = sleep.state === "suspended" && sleep.button === "Start sound" &&
 console.log(JSON.stringify({ start, ...r, toggle: states, grp, groupOk, sleep, sleepOk }));
 console.log("problems:", problems.length ? problems : "none");
 await browser.close();
-const ok = !problems.length && start.allZero && !start.clash && r.state === "running" && Number(r.peak) > 0.02 && r.clips === 28 && states[0] === "suspended" && states[1] === "running" && groupOk && sleepOk;
+const ok = !problems.length && start.allZero && !start.clash && r.state === "running" && Number(r.peak) > 0.02 && r.clips === 32 && states[0] === "suspended" && states[1] === "running" && groupOk && sleepOk;
 process.exit(ok ? 0 : 1);

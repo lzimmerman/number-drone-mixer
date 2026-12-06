@@ -1,6 +1,6 @@
 "use strict";
 // Sounds that are only in the master mixer, not on the other pages. Needs common.js.
-// createMixerSounds(store) returns {layers, events, render, setup(mx), mix}.
+// createMixerSounds(store) returns {layers, events, decode, render, setup(mx), mix}. Its recordings are in mixer-samples.js.
 function createMixerSounds(store) {
   const filter = (c, type, hz, q) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; if (q) f.Q.value = q; return f; };
 
@@ -27,6 +27,15 @@ function createMixerSounds(store) {
     thunk(down + ramp, 0.5); thunk(off + 0.4, 0.7);
   }
 
+  // The recordings: a numbers station voice (cuts of Freesound clips, see mixer-samples/SOURCES.md), played by the page's clip code.
+  async function decode(c, into) {
+    for (const name of Object.keys(MIXER_SAMPLES)) {
+      try {
+        const bin = atob(MIXER_SAMPLES[name].split(",")[1]);
+        into[name] = await c.decodeAudioData(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)).buffer);
+      } catch (e) { console.warn("could not decode", name, e); }
+    }
+  }
   const layers = [
   { id: "x-ac", name: "Air conditioner", group: "Room and machine", init: 0, drift: 0.2,
     build(env, L) {
@@ -37,5 +46,9 @@ function createMixerSounds(store) {
       s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(L.input);
     } },
   ];
-  return { layers, events: [], render: {}, setup() {}, mix: { sliders: [], selects: [], checks: [] } };
+  const events = [
+    { id: "e-voice", name: "Number station voice (recording)", group: "Signals", init: 0, often: 60, clips: Object.keys(MIXER_SAMPLES) },
+  ];
+  const render = { finish() { return { pre: 14 }; } };   // the longest clip is 12 seconds
+  return { layers, events, decode, render, setup() {}, mix: { sliders: [], selects: [], checks: [] } };
 }

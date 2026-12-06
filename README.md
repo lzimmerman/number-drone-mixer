@@ -83,9 +83,10 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 - **Group volume:** one slider for each group scales every sound in it, the always-on layers and the sounds that come now and then. A saved mix and a render include the group sliders.
 - **Sleep timer:** choose a time from 15 minutes to 3 hours. The sound fades out over the last 30 seconds and then stops. The timer counts while the sound plays, so stopping the sound cancels it, and the next Start begins it again. A render does not use it, because a file has a fixed length.
 - **Speaker tone:** the slider muffles the computer and radio sounds that come now and then.
+- **Number station voice (recording):** four short clips of an English-speaking numbers station, cut from two CC0 Freesound recordings (credits in `mixer-samples/SOURCES.md`). It plays now and then, like the other recorded clips, and a render includes it.
 - **Only in the mixer:** an air conditioner (a fan's rush and a mains hum that winds down, clicks off for a while, and starts again). It is in `sounds-mixer.js`, the file for sounds that are not on the other pages.
-- **From the number station:** the low hum (with its pitch, grit and throb), the buzzer, the interval tune and the Morse beeps. The voice reading numbers is not in the mixer, because it uses the browser's speech, which cannot be saved to a file. It stays on `number-station.html`.
-- **Files:** it loads the same files as the pages it draws from, plus `engine.js`, `sounds-camp.js`, `sounds-hacker.js`, `sounds-station.js` and `sounds-mixer.js`.
+- **From the number station:** the low hum (with its pitch, grit and throb), the buzzer, the interval tune and the Morse beeps. The generated voice reading numbers is not in the mixer, because it uses the browser's speech, which cannot be saved to a file. It stays on `number-station.html`. The mixer has a recorded voice instead (see the next item).
+- **Files:** it loads the same files as the pages it draws from, plus `engine.js`, `sounds-camp.js`, `sounds-hacker.js`, `sounds-station.js`, `sounds-mixer.js` and `mixer-samples.js` (made from `mixer-samples/` by `python3 tools/build-mixer-samples.py`).
 
 ## Saved settings
 
