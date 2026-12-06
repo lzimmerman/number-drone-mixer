@@ -76,6 +76,10 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 - **Updating the music:** `harp-music.js` is made from the author's music source by `python3 tools/build-harp-music.py`. The script stops with an error if the source no longer matches what it expects. Run it again after the tunes change, then commit the new file, because GitHub Pages cannot reach the source folder.
 - **Tests:** `node tests/camp-smoke.mjs` starts the page, plays every event, checks that the music alone is audible, and stops and starts the sound. `node tests/render-page.mjs camp.html OUT.wav 6 busy` renders a file for `tests/analyze.py`.
 
+## Master Mixer
+
+`mixer.html` is a fourth page with every sound from `camp.html` and `hacker.html` in one list, in seven groups (air and water, fire, night, room and machine, radio, computers, music). Every volume starts at zero, so you raise the sounds you want and can mix any of them. It has its own saved settings and mixes (`dx.`), its own export file (`master-mixer-mixes.json`) and a render panel. The speaker tone slider applies to the computer and radio sounds that come now and then. The number station's voice and Morse are not in it yet. It loads the same files as the two pages it draws from, plus `engine.js`, `sounds-camp.js` and `sounds-hacker.js`.
+
 ## Saved settings
 
 The page saves every slider position in the browser's local storage and restores it on the next visit. It cannot save your audio files, because a browser does not let a page reopen a file without your help. Choose the files again at each visit.

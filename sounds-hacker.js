@@ -1,8 +1,8 @@
 "use strict";
 // The hacker-room sounds: the layers that always play, the sounds that come now and then (clips and generated),
 // and what the page needs for them (the speaker tone, the clips, the hum, the render hooks). Needs common.js and samples.js.
-// createHackerSounds(store) returns {layers, events, clips, decode, graph, eventNote, planClip, playClip, render, setup(mx), mix}.
-function createHackerSounds(store) {
+// createHackerSounds(store, buffers) returns (buffers: the object to keep decoded clips in; a page that mixes more sounds shares one) {layers, events, clips, decode, graph, eventNote, planClip, playClip, render, setup(mx), mix}.
+function createHackerSounds(store, buffers = {}) {
 const SAMPLES = window.SAMPLES || {};
 
 // The speaker tone slider: lowpass cutoff from 1.2 kHz (muffled) to 9 kHz (bright), on a log scale.
@@ -15,18 +15,19 @@ function buildGraph(c, masterGain, R) {
   const limiter = c.createDynamicsCompressor();
   limiter.threshold.value = -12; limiter.ratio.value = 8; limiter.connect(c.destination);
   const m = c.createGain(); m.gain.value = masterGain; m.connect(limiter);
-  const b = c.createGain();
+  const b = c.createGain(); b.connect(m);   // for the sounds that do not go through the old speaker
+  const sb = c.createGain();
   const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140;
   const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = tone;
-  b.connect(hp); hp.connect(lp); lp.connect(m);
-  return { limiter, master: m, bus: b, toneLp: lp };
+  sb.connect(hp); hp.connect(lp); lp.connect(m);
+  return { limiter, master: m, bus: b, speakerBus: sb, toneLp: lp };
 }
 
 // ---------- the room: layers that always play ----------
 const HUM_PARTS = [[1, 0.5], [2, 0.4], [3, 0.25], [5, 0.12], [7, 0.06]];
 const humFreq = (hz, n) => hz * n * (1 + 0.0004 * n);
 const DRONE = [
-  { id: "d-hum", name: "Mains hum and fan", init: 45, drift: 0.25,
+  { id: "d-hum", name: "Mains hum and fan", group: "Room and machine", init: 45, drift: 0.25,
     extra: `<div class="row"><label for="hum-hz">Mains</label><select id="hum-hz" style="flex:1"><option value="60">60 Hz (North America)</option><option value="50">50 Hz (Europe)</option></select></div>`,
     build(env, L) {
       const c = env.c;
@@ -50,14 +51,14 @@ const DRONE = [
       const fg = c.createGain(); fg.gain.value = 0.35;
       fan.connect(lp); lp.connect(fg); fg.connect(L.input); fan.start(0, loopOffset(env, 6));
     } },
-  { id: "d-room", name: "Room tone", init: 30, drift: 0.4,
+  { id: "d-room", name: "Room tone", group: "Room and machine", init: 30, drift: 0.4,
     build(env, L) {
       const c = env.c;
       const s = c.createBufferSource(); s.buffer = noiseBuffer(c, "room", 8, true); s.loop = true;
       const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
       s.connect(lp); lp.connect(L.input); s.start(0, loopOffset(env, 8));
     } },
-  { id: "d-static", name: "Radio static", init: 25, drift: 0.7,
+  { id: "d-static", name: "Radio static", group: "Radio", init: 25, drift: 0.7,
     build(env, L) {
       const c = env.c;
       const s = c.createBufferSource(); s.buffer = noiseBuffer(c, "static", 6, false); s.loop = true;
@@ -67,7 +68,7 @@ const DRONE = [
       if (env.render) env.render.bpWander.apply(bp.frequency, env.tp, env.len);
       else setInterval(() => bp.frequency.setTargetAtTime(rand(900, 3200), c.currentTime, 4), 7000); // the tuning wanders
     } },
-  { id: "d-crackle", name: "Line crackle and pops", init: 20, drift: 0.5,
+  { id: "d-crackle", name: "Line crackle and pops", group: "Radio", init: 20, drift: 0.5,
     build(env, L) {
       const c = env.c, len = 9;
       const buf = makeBuffer(c, "crackle", len, (d) => {
@@ -80,7 +81,7 @@ const DRONE = [
       const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1500;
       s.connect(hp); hp.connect(L.input); s.start(0, loopOffset(env, len));
     } },
-  { id: "d-whine", name: "CRT whine (15.7 kHz, very high)", init: 0, drift: 0.3,
+  { id: "d-whine", name: "CRT whine (15.7 kHz, very high)", group: "Room and machine", init: 0, drift: 0.3,
     build(env, L) {
       const c = env.c, g = c.createGain(); g.gain.value = 0.06; g.connect(L.input);
       if (env.render) { const s = c.createBufferSource(); s.buffer = sineBuffer(c, [[15734, 1]], env.tp, env.n); s.connect(g); s.start(); return; }
@@ -137,20 +138,19 @@ function tuningSweep(c, dest, t0, rnd) { // a tuner running across the dial, end
 
 const clipsWith = (...prefixes) => Object.keys(SAMPLES).filter((k) => prefixes.some((p) => k.startsWith(p)));
 const EVENTS = [
-  { id: "e-modem", name: "Modem", init: 50, often: 35, clips: clipsWith("modem-") },
-  { id: "e-floppy", name: "Floppy drive", init: 50, often: 40, clips: clipsWith("floppy-") },
-  { id: "e-printer", name: "Dot-matrix printer", init: 45, often: 25, clips: clipsWith("printer-") },
-  { id: "e-hdd", name: "Hard drive seeking", init: 45, often: 30, clips: clipsWith("hdd-") },
-  { id: "e-keys", name: "Keyboard typing", init: 40, often: 30, clips: clipsWith("keys-") },
-  { id: "e-relay", name: "Relay clicks", init: 45, often: 25, clips: clipsWith("relay-") },
-  { id: "e-radio", name: "Shortwave radio", init: 40, often: 25, clips: clipsWith("radio-", "tvstatic") },
-  { id: "e-numbers", name: "Number station", init: 35, often: 15, clips: clipsWith("numbers-") },
-  { id: "e-chirp", name: "Minitel chirp and typewriter bell", init: 40, often: 20, clips: clipsWith("minitel-", "typewriter-") },
-  { id: "e-dtmf", name: "Phone dialing (generated in the browser)", init: 40, often: 25, synth: dtmfDial },
-  { id: "e-sweep", name: "Radio tuning sweep (generated in the browser)", init: 45, often: 35, synth: tuningSweep },
+  { id: "e-modem", name: "Modem", group: "Computers", init: 50, often: 35, clips: clipsWith("modem-") },
+  { id: "e-floppy", name: "Floppy drive", group: "Computers", init: 50, often: 40, clips: clipsWith("floppy-") },
+  { id: "e-printer", name: "Dot-matrix printer", group: "Computers", init: 45, often: 25, clips: clipsWith("printer-") },
+  { id: "e-hdd", name: "Hard drive seeking", group: "Computers", init: 45, often: 30, clips: clipsWith("hdd-") },
+  { id: "e-keys", name: "Keyboard typing", group: "Computers", init: 40, often: 30, clips: clipsWith("keys-") },
+  { id: "e-relay", name: "Relay clicks", group: "Computers", init: 45, often: 25, clips: clipsWith("relay-") },
+  { id: "e-radio", name: "Shortwave radio", group: "Radio", init: 40, often: 25, clips: clipsWith("radio-", "tvstatic") },
+  { id: "e-numbers", name: "Number station", group: "Radio", init: 35, often: 15, clips: clipsWith("numbers-") },
+  { id: "e-chirp", name: "Minitel chirp and typewriter bell", group: "Computers", init: 40, often: 20, clips: clipsWith("minitel-", "typewriter-") },
+  { id: "e-dtmf", name: "Phone dialing (generated in the browser)", group: "Radio", init: 40, often: 25, synth: dtmfDial },
+  { id: "e-sweep", name: "Radio tuning sweep (generated in the browser)", group: "Radio", init: 45, often: 35, synth: tuningSweep },
 ];
 
-const buffers = {}; // decoded clips, for the live page
 async function decodeInto(c, into) {
   for (const name of Object.keys(SAMPLES)) {
     try {
@@ -183,7 +183,7 @@ async function decodeInto(c, into) {
     wanders(R, tEnd) { R.bpWander = new Wander(1800, 7, 4, () => rand(900, 3200), tEnd); },
     // The lead-in is the longest clip (at its slowest speed) and three seconds more.
     finish(R) {
-      const longest = Math.max(1, ...Object.values(R.clips).map((b) => b.duration)) / 0.96;
+      const longest = Math.max(1, ...Object.keys(R.clips).filter((k) => k in SAMPLES).map((k) => R.clips[k].duration)) / 0.96;   // only the page's own clips, not the loops of another set
       return { pre: Math.ceil(longest) + 3 };
     },
   };
@@ -194,5 +194,5 @@ async function decodeInto(c, into) {
     $("hum-hz").value = store.get("hum-hz", "60");
   }
   const mix = { sliders: ["tone"], selects: ["hum-hz"], checks: [] };
-  return { layers: DRONE, events: EVENTS, clips: buffers, decode: decodeInto, graph: buildGraph, eventNote, planClip, playClip, render, setup, mix };
+  return { layers: DRONE, events: EVENTS.map((ev) => ({ ...ev, speaker: true })), clips: buffers, decode: decodeInto, graph: buildGraph, eventNote, planClip, playClip, render, setup, mix };
 }

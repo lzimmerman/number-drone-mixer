@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 let failed = false;
 for (const width of [320, 375, 414]) {
-  for (const name of ["index", "number-station", "hacker", "camp"]) {
+  for (const name of ["index", "number-station", "hacker", "camp", "mixer"]) {
     const page = await (await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true })).newPage();
     await page.goto(new URL(`../${name}.html`, import.meta.url).href);
     const r = await page.evaluate(() => {

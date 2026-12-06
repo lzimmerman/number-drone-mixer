@@ -1,4 +1,4 @@
-// Saved-mix test for hacker.html and camp.html: save, change, load, export, delete, import, a file from another
+// Saved-mix test for hacker.html, camp.html and mixer.html: save, change, load, export, delete, import, a file from another
 // page, and the mixes surviving a reload. usage: node mixes-test.mjs
 import { chromium } from "playwright-core";
 import fs from "node:fs";
@@ -10,6 +10,7 @@ const results = {}; let failed = false;
 const PAGES = {
   hacker: { file: "hacker.html", slider: "d-hum", other: "camp", select: ["hum-hz", "50", "60"] },
   camp: { file: "camp.html", slider: "c-wind", other: "hacker", select: ["m-season", "winter", "autumn"], check: ["m-night", false, true] },
+  mixer: { file: "mixer.html", slider: "c-wind", other: "camp", select: ["m-season", "winter", "autumn"], check: ["m-night", false, true] },
 };
 for (const [name, p] of Object.entries(PAGES)) {
   const url = new URL("../" + p.file, import.meta.url).href;

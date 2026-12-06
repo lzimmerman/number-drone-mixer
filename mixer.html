@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master Mixer</title>
+<style>
+  :root {
+    --bg: #1c1d20;
+    --panel: #26282d;
+    --line: #4a4d55;
+    --text: #ffffff;
+    --dim: #d0d3da;
+    --gold: #ffc629;
+    --blue: #9ab3ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 24px 16px 64px;
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { color: var(--gold); font-size: 2rem; margin: 0 0 4px; }
+  h2 { color: var(--gold); font-size: 1.3rem; margin: 32px 0 8px; }
+  p.note { color: var(--dim); margin: 4px 0 12px; }
+  progress { width: 100%; height: 20px; accent-color: var(--gold); margin-top: 10px; }
+  input[type=number] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0;
+  }
+  input[type=text] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0;
+  }
+  button, select {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 16px; cursor: pointer;
+  }
+  button.primary { background: var(--gold); color: #1c1d20; border-color: var(--gold); font-weight: 700; }
+  button.small { padding: 2px 12px; font-size: 0.9rem; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 10px 0; }
+  .layer .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .layer .name { font-weight: 700; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .row label { min-width: 110px; color: var(--dim); }
+  input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; }
+  .row output { min-width: 9ch; text-align: right; color: var(--dim); }
+  .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
+  a { color: var(--blue); }
+  h3 { color: var(--blue); font-size: 1.1rem; margin: 22px 0 4px; letter-spacing: 0.04em; text-transform: uppercase; }
+</style>
+<link rel="stylesheet" href="layout.css">
+</head>
+<body>
+<main>
+  <h1>Master Mixer</h1>
+  <p class="note">Every sound from the campfire and the hacker room, in groups. All volumes start at zero: raise the ones you want. Put a fire, an owl and a modem in one mix if you like. Everything runs in this browser tab. Not every sound is here yet: the number station's voice and Morse are still on their own page.</p>
+
+  <div class="top">
+    <button id="start" class="primary">Start sound</button>
+    <label><input type="checkbox" id="mono" checked> Play in mono</label>
+    <div class="row" style="flex:1; min-width:240px; margin:0">
+      <label for="master">Master</label>
+      <input type="range" id="master" min="0" max="100" value="60">
+      <output id="master-o"></output>
+    </div>
+  </div>
+  <div class="row"><label for="tone">Speaker tone</label><input type="range" id="tone" min="0" max="100" value="55"><output id="tone-o"></output></div>
+  <p class="note">The tone slider muffles the computer and radio sounds that come now and then, as if they came through a small old speaker.</p>
+
+  <h2>Always on</h2>
+  <div id="drone"></div>
+
+  <h2>Now and then</h2>
+  <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
+  <div id="events"></div>
+
+  <h2>Saved mixes</h2>
+  <div id="mixes"></div>
+
+  <h2>Render a sound file</h2>
+  <div id="render"></div>
+  <p class="note">A render makes new music, so each file has its own performance of the tunes. The music is silent for the first and last seconds of a file, so that the file can repeat without a seam. A render leaves out the 15.7 kHz whine when you pick the 22.05 kHz format, because that format cannot hold such a high tone.</p>
+</main>
+
+<script src="harp-music.js"></script>
+<script src="camp-samples.js"></script>
+<script src="samples.js"></script>
+<script src="common.js"></script>
+<script src="engine.js"></script>
+<script src="sounds-camp.js"></script>
+<script src="sounds-hacker.js"></script>
+<script>
+"use strict";
+
+const store = makeStore("dx.");
+const clips = {};   // one store of decoded clips for both sets of sounds (their names do not overlap)
+const C = createCampSounds(store, clips), H = createHackerSounds(store, clips);
+
+// Every sound at zero to begin with, in groups.
+const ORDER = ["Air and water", "Fire", "Night", "Room and machine", "Radio", "Computers", "Music"];
+const byGroup = (a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group);   // the sort keeps the order inside a group
+const quiet = (list) => list.map((s) => ({ ...s, init: 0 })).sort(byGroup);
+const layers = quiet(C.layers.concat(H.layers)), events = quiet(C.events.concat(H.events));
+
+const mx = createMixer({
+  store, layers, events, groups: true, clips,
+  decode: async (c, into) => { await C.decode(c, into); await H.decode(c, into); },
+  graph: H.graph, eventNote: H.eventNote, planClip: H.planClip, playClip: H.playClip,
+  render: mergeRender([C.render, H.render]),
+});
+C.setup(mx); H.setup(mx);
+mx.bindControls();
+
+mountMixes($("mixes"), { store, page: "mixer", fileName: "master-mixer-mixes.json",
+  sliders: ["master"].concat(C.mix.sliders, H.mix.sliders, layers.map((g) => g.id), events.flatMap((ev) => [ev.id, ev.id + "-f"])),
+  selects: C.mix.selects.concat(H.mix.selects), checks: C.mix.checks.concat(H.mix.checks) });
+mountRender($("render"), { store, fileBase: "master-mixer", prepare: mx.prepareRender });
+</script>
+</body>
+</html>

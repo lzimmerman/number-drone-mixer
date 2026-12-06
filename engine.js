@@ -1,12 +1,14 @@
 "use strict";
 // The engine that hacker.html and camp.html share (and the master mixer will use): the audio graph, the Start/Stop
 // button, the layer and event sliders, the sounds that come now and then, and the chunked render.
+// A sound may be marked `group` (its heading, with `groups`) and, for an event, `speaker` (it goes through the speaker bus of the graph).
 // A page gives it a list of layers (always on) and events (now and then), and a few hooks for what is its own.
 //
 // createMixer({
 //   store,                       the page's makeStore(...)
 //   layers, events,              the sound lists; a layer is {id, name, init, drift, extra, build(env, L)}
 //                                and an event is {id, name, init, often, synth(c, dest, t, rnd) or a clip list}
+//   groups                       optional: true to put a heading before the first sound of each group (sort the lists by group first)
 //   graph(c, masterGain, R)      optional: the output chain, as {limiter, master, bus, ...}; R is the render plan, or null when live
 //   clips                        optional: the object the page keeps decoded clips in (for the live page)
 //   decode(c, into)              optional, async: decode the page's clips for context c into `into`
@@ -26,7 +28,7 @@ function createMixer(cfg) {
   const { store, layers, events } = cfg;
   const mx = { layerNodes: {}, clips: cfg.clips || {} };
   let ctx = null, outNode = null, started = false, built = false, busy = false;
-  const live = { master: null, bus: null, graph: null };
+  const live = { master: null, bus: null, speakerBus: null, graph: null };
   const drift = []; // {gain, range}, for the live page
   Object.defineProperties(mx, {
     drifting: { get: () => drift.length }, ctx: { get: () => ctx }, started: { get: () => started },
@@ -56,12 +58,12 @@ function createMixer(cfg) {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const g = makeGraph(ctx, Number($("master").value) / 100, null);
-      live.master = g.master; live.bus = g.bus; live.graph = g; outNode = g.limiter; applyMono();
+      live.master = g.master; live.bus = g.bus; live.speakerBus = g.speakerBus; live.graph = g; outNode = g.limiter; applyMono();
     }
     return ctx;
   }
   // What a sound is built into: the live page, or one chunk of a render (env.render is the plan for the file).
-  const liveEnv = () => ({ c: getCtx(), master: live.master, bus: live.bus, tp: 0, len: Infinity, n: 0, render: null });
+  const liveEnv = () => ({ c: getCtx(), master: live.master, bus: live.bus, speakerBus: live.speakerBus, tp: 0, len: Infinity, n: 0, render: null });
   mx.liveEnv = liveEnv;
 
   function bindSlider(id, onInput, fmt) {
@@ -109,7 +111,7 @@ function createMixer(cfg) {
     const c = env.c, R = env.render;
     const level = c.createGain(); level.gain.value = R ? R.levels[ev.id] : gainOf(Number($(ev.id).value));
     const pan = c.createStereoPanner();
-    pan.pan.value = plan.pan; level.connect(pan); pan.connect(env.bus);
+    pan.pan.value = plan.pan; level.connect(pan); pan.connect(ev.speaker && env.speakerBus ? env.speakerBus : env.bus);   // a sound marked `speaker` goes through the page's old-speaker filter
     if (ev.synth) ev.synth(c, level, t, mulberry32(plan.seed));
     else if (cfg.playClip) cfg.playClip(env, ev, t, plan, level);
   }
@@ -132,9 +134,13 @@ function createMixer(cfg) {
 
   // ---------- build the page ----------
   function layerBox(parent, html) { const d = document.createElement("div"); d.className = "layer"; d.innerHTML = html; $(parent).appendChild(d); }
-  layers.forEach((g) => layerBox("drone", `<div class="head"><span class="name">${g.name}</span></div>
-    <div class="row"><label for="${g.id}">Volume</label><input type="range" id="${g.id}" min="0" max="100" value="${g.init}"><output id="${g.id}-o"></output></div>${g.extra || ""}`));
+  let lastGroup = null;   // with groups, a heading comes before the first sound of each
+  const heading = (parent, g) => { if (cfg.groups && g.group && g.group !== lastGroup) { const h = document.createElement("h3"); h.textContent = g.group; $(parent).appendChild(h); } lastGroup = g.group; };
+  layers.forEach((g) => { heading("drone", g); layerBox("drone", `<div class="head"><span class="name">${g.name}</span></div>
+    <div class="row"><label for="${g.id}">Volume</label><input type="range" id="${g.id}" min="0" max="100" value="${g.init}"><output id="${g.id}-o"></output></div>${g.extra || ""}`); });
+  lastGroup = null;
   events.forEach((ev) => {
+    heading("events", ev);
     const note = cfg.eventNote ? cfg.eventNote(ev) : "";
     layerBox("events", `<div class="head"><span class="name">${ev.name}${note}</span><button class="small" id="${ev.id}-now" disabled>Play now</button></div>
     <div class="row"><label for="${ev.id}">Volume</label><input type="range" id="${ev.id}" min="0" max="100" value="${ev.init}"><output id="${ev.id}-o"></output></div>
@@ -216,7 +222,7 @@ function createMixer(cfg) {
           const extra = fin.chunk ? await fin.chunk(tpS, n) : {};
           const c = new OfflineCtx(ch, n, sr);
           const g = makeGraph(c, R.masterGain, R);
-          const env = { c, master: g.master, bus: g.bus, tp, len, n, render: R, ...extra };
+          const env = { c, master: g.master, bus: g.bus, speakerBus: g.speakerBus, tp, len, n, render: R, ...extra };
           layers.forEach((d) => {
             if (R.levels[d.id] <= 0) return;
             const L = makeDroneLayer(env, d.id, d.drift);
@@ -232,4 +238,22 @@ function createMixer(cfg) {
     } catch (e) { useBufferCache(false); throw e; }
   };
   return mx;
+}
+
+// Joins the render hooks of several sets of sounds into one (for a page that mixes them): each hook runs for every set,
+// the lead-in is the longest of the sets, and the extras of a chunk are combined.
+function mergeRender(list) {
+  return {
+    async start(R, info) { for (const h of list) if (h.start) await h.start(R, info); },
+    wanders(R, tEnd) { for (const h of list) if (h.wanders) h.wanders(R, tEnd); },
+    async finish(R, info) {
+      const fins = [];
+      for (const h of list) if (h.finish) fins.push(await h.finish(R, info));
+      return {
+        pre: Math.max(...fins.map((f) => f.pre || 0)),
+        async chunk(tpS, n) { let out = {}; for (const f of fins) if (f.chunk) out = { ...out, ...(await f.chunk(tpS, n)) }; return out; },
+        dispose() { fins.forEach((f) => f.dispose && f.dispose()); },
+      };
+    },
+  };
 }

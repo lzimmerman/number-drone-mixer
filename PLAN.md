@@ -10,6 +10,7 @@ Three pages make calm background sound in the browser, each with sliders, a Star
 |---|---|---|
 | `number-station.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
 | `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 generated in the browser) |
+| `mixer.html` | Master mixer: every sound of the camp and hacker pages, grouped, all at zero | the sounds of `sounds-camp.js` and `sounds-hacker.js`; the number station is not in it yet |
 | `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, a brook, surf, crickets, dripping, steady noise (brown to white), harp tunes, and 5 sounds now and then (including thunder) |
 
 All three are on GitHub Pages. The user has listened to the live pages and found them good; nobody has yet listened to a rendered file of the two new pages, or tried them on a phone.
@@ -65,7 +66,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 4. **More generated sounds:** the user picks one or two from the list under "New sounds".
 5. **Sleep timer** that fades the sound out, for all pages.
 
-## Master mixer (proposal, not started)
+## Master mixer (first version built; the number station is not in it)
 
 The idea: one page with every generated sound, grouped by type or theme, and every setting of each sound (volume, drift, muffle, how often, and the like). The three pages then become starting mixes of that page. The user confirmed the goal: after the sound checks, anyone can freely combine sounds from any group (Morse with frogs, for instance).
 

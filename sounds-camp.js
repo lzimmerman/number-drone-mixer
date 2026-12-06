@@ -1,8 +1,8 @@
 "use strict";
 // The camp sounds: the layers that always play, the sounds that come now and then, and what the camp page needs for them
 // (the recordings, the music, and the render hooks). Needs common.js, harp-music.js and camp-samples.js.
-// createCampSounds(store) returns {layers, events, clips, decode, render, setup(mx), mix}.
-function createCampSounds(store) {
+// createCampSounds(store, clips) returns (clips: the object to keep decoded clips in; a page that mixes more sounds shares one) {layers, events, clips, decode, render, setup(mx), mix}.
+function createCampSounds(store, clips = {}) {
 
 // A filter's cutoff that wanders slowly: the wind's tone changes as the gusts come and go.
 const FREQ = {
@@ -86,7 +86,6 @@ function crickets(d, sr) {
 }
 // Recorded clips (CC0 from Freesound, see camp-samples/SOURCES.md): the brook, dripping and a campfire. Each is made into
 // a loop by blending its end into its start (equal power over `fade` seconds), so the loop has no seam.
-const clips = {};   // decoded clips, for the live page
 async function decodeInto(c, into) {
   for (const name of Object.keys(CAMP_SAMPLES)) {
     try {
@@ -137,14 +136,14 @@ const noiseWeights = (v) => [0.5 * Math.max(0, 1 - v / 50), 0.23 * Math.max(0, 1
 const colourText = (v) => (v < 20 ? "brown" : v < 40 ? "brown to pink" : v < 60 ? "pink" : v < 80 ? "pink to white" : "white");
 
 const DRONE = [
-  { id: "c-wind", name: "Gentle wind", init: 40, drift: 0.75,
+  { id: "c-wind", name: "Gentle wind", group: "Air and water", init: 40, drift: 0.75,
     build(env, L) {
       const s = noiseSource(env, "wind", 10, true);
       const lp = filter(env.c, "lowpass", FREQ["c-wind"].init, 0.7);
       wanderFreq(env, "c-wind", lp.frequency);
       s.connect(lp); lp.connect(L.input);
     } },
-  { id: "c-leaves", name: "Wind in the leaves", init: 30, drift: 0.85,
+  { id: "c-leaves", name: "Wind in the leaves", group: "Air and water", init: 30, drift: 0.85,
     build(env, L) {
       const s = noiseSource(env, "leaves", 8, false);
       const hp = filter(env.c, "highpass", 700), bp = filter(env.c, "bandpass", FREQ["c-leaves"].init, 0.6);
@@ -152,14 +151,14 @@ const DRONE = [
       const g = env.c.createGain(); g.gain.value = 0.7;
       s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(L.input);
     } },
-  { id: "c-rumble", name: "Fire rumble", init: 30, drift: 0.3,
+  { id: "c-rumble", name: "Fire rumble", group: "Fire", init: 30, drift: 0.3,
     build(env, L) {
       const s = noiseSource(env, "rumble", 12, true, flutter);
       const lp = filter(env.c, "lowpass", 230, 0.5);
       const g = env.c.createGain(); g.gain.value = 0.9;
       s.connect(lp); lp.connect(g); g.connect(L.input);
     } },
-  { id: "c-crackle", name: "Fire crackle", init: 55, drift: 0.4,
+  { id: "c-crackle", name: "Fire crackle", group: "Fire", init: 55, drift: 0.4,
     build(env, L) {
       const c = env.c, len = 120;   // a long loop, so that the loudest pop does not come back on a clock
       const s = c.createBufferSource(); s.buffer = makeBuffer(c, "crackle", len, (d) => crackle(d, c.sampleRate)); s.loop = true;
@@ -167,22 +166,22 @@ const DRONE = [
       const hp = filter(c, "highpass", 500);
       s.connect(hp); hp.connect(L.input);
     } },
-  { id: "c-rain", name: "Soft rain", init: 0, drift: 0.4,
+  { id: "c-rain", name: "Soft rain", group: "Air and water", init: 0, drift: 0.4,
     build(env, L) {
       const s = noiseSource(env, "rain", 8, false);
       const hp = filter(env.c, "highpass", 600), bp = filter(env.c, "bandpass", FREQ["c-rain"].init, 0.3);
       wanderFreq(env, "c-rain", bp.frequency);
       s.connect(hp); hp.connect(bp); bp.connect(L.input);
     } },
-  { id: "c-brook", name: "Brook (recording)", init: 0, drift: 0.25,
+  { id: "c-brook", name: "Brook (recording)", group: "Air and water", init: 0, drift: 0.25,
     build(env, L) { clipLoop(env, "brook", 3, 2.3).connect(L.input); } },
-  { id: "c-surf", name: "Surf", init: 0, drift: 0.3,
+  { id: "c-surf", name: "Surf", group: "Air and water", init: 0, drift: 0.3,
     build(env, L) {
       const s = noiseSource(env, "surf", 64, false, surf);
       const lp = filter(env.c, "lowpass", 5000), g = env.c.createGain(); g.gain.value = 0.13;
       s.connect(lp); lp.connect(g); g.connect(L.input);
     } },
-  { id: "c-crickets", name: "Crickets", init: 0, drift: 0.5,
+  { id: "c-crickets", name: "Crickets", group: "Night", init: 0, drift: 0.5,
     build(env, L) {
       const c = env.c, len = 60;
       const s = c.createBufferSource(); s.buffer = makeBuffer(c, "crickets", len, (d) => crickets(d, c.sampleRate)); s.loop = true;
@@ -190,7 +189,7 @@ const DRONE = [
       const hp = filter(c, "highpass", 2500), g = c.createGain(); g.gain.value = 0.9;
       s.connect(hp); hp.connect(g); g.connect(L.input);
     } },
-  { id: "c-noise", name: "Steady noise", init: 0, drift: 0,
+  { id: "c-noise", name: "Steady noise", group: "Air and water", init: 0, drift: 0,
     extra: `<div class="row"><label for="c-noise-colour">Colour</label><input type="range" id="c-noise-colour" min="0" max="100" value="50"><output id="c-noise-colour-o"></output></div>
       <p class="note" style="margin:6px 0 0">Brown noise is deep, like a distant waterfall. Pink noise is even, like steady rain. White noise is bright, like a hiss.</p>`,
     build(env, L) {
@@ -203,11 +202,11 @@ const DRONE = [
       });
       if (!env.render) noiseGains = gains;
     } },
-  { id: "c-drip", name: "Dripping (recording)", init: 0, drift: 0.3,
+  { id: "c-drip", name: "Dripping (recording)", group: "Air and water", init: 0, drift: 0.3,
     build(env, L) { clipLoop(env, "drip", 2, 1.4).connect(L.input); } },
-  { id: "c-firerec", name: "Fire (recording)", init: 0, drift: 0.3,
+  { id: "c-firerec", name: "Fire (recording)", group: "Fire", init: 0, drift: 0.3,
     build(env, L) { clipLoop(env, "fire", 2, 1.8).connect(L.input); } },
-  { id: "c-ac", name: "Air conditioner", init: 0, drift: 0.2,
+  { id: "c-ac", name: "Air conditioner", group: "Room and machine", init: 0, drift: 0.2,
     build(env, L) {
       const c = env.c, len = 120;
       const s = c.createBufferSource(); s.buffer = makeBuffer(c, "aircon", len, (d) => aircon(d, c.sampleRate)); s.loop = true;
@@ -215,7 +214,7 @@ const DRONE = [
       const lp = filter(c, "lowpass", 900), hp = filter(c, "highpass", 50), g = c.createGain(); g.gain.value = 1.3;
       s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(L.input);
     } },
-  { id: "c-music", name: "Harp tunes", init: 55, drift: 0,
+  { id: "c-music", name: "Harp tunes", group: "Music", init: 55, drift: 0,
     extra: `<div class="row"><label for="m-tune">Tune</label><select id="m-tune" style="flex:1"></select></div>
       <div class="row"><label for="m-season">Season</label><select id="m-season" style="flex:1"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></div>
       <div class="row"><label for="m-night">Time</label><label style="min-width:0; color:var(--text)"><input type="checkbox" id="m-night"> Night (the lullaby plays most often)</label></div>
@@ -335,12 +334,12 @@ function chimes(c, dest, t0, rnd) {
 }
 
 const EVENTS = [
-  { id: "e-snap", name: "Ember snap", init: 45, often: 45, synth: emberSnap },
-  { id: "e-log", name: "A log settles", init: 50, often: 20, synth: logSettles },
-  { id: "e-owl", name: "Owl, far off", init: 40, often: 12, synth: owl },
-  { id: "e-bell", name: "Distant bell", init: 35, often: 8, synth: bell },
-  { id: "e-chimes", name: "Wind chimes", init: 35, often: 10, synth: chimes },
-  { id: "e-thunder", name: "Distant thunder", init: 40, often: 6, synth: thunder },
+  { id: "e-snap", name: "Ember snap", group: "Fire", init: 45, often: 45, synth: emberSnap },
+  { id: "e-log", name: "A log settles", group: "Fire", init: 50, often: 20, synth: logSettles },
+  { id: "e-owl", name: "Owl, far off", group: "Night", init: 40, often: 12, synth: owl },
+  { id: "e-bell", name: "Distant bell", group: "Night", init: 35, often: 8, synth: bell },
+  { id: "e-chimes", name: "Wind chimes", group: "Night", init: 35, often: 10, synth: chimes },
+  { id: "e-thunder", name: "Distant thunder", group: "Air and water", init: 40, often: 6, synth: thunder },
 ];
 
 const PRE = 16;   // seconds of lead-in for each render chunk; longer than any sound that comes now and then (the longest, thunder, takes 11)
