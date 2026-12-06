@@ -9,7 +9,7 @@ Three pages make calm background sound in the browser, each with sliders, a Star
 | Page | Mood | Sounds |
 |---|---|---|
 | `number-station.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
-| `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 made by the page) |
+| `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 generated in the browser) |
 | `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, harp tunes from Glory, and 4 sounds now and then |
 
 All three are on GitHub Pages. The user has listened to the live pages and found them good; nobody has yet listened to a rendered file of the two new pages, or tried them on a phone.
@@ -18,8 +18,8 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 - `index.html`: a landing page that links the three pages.
 - `number-station.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
-- `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 made by the page), speaker-tone filter. Start/Stop button, Render panel.
-- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, Glory harp tunes with tune/season/night controls), 4 events (ember snap, log settles, owl, bell), all made by the page. Start/Stop button, Render panel.
+- `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 generated in the browser), speaker-tone filter. Start/Stop button, Render panel.
+- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, Glory harp tunes with tune/season/night controls), 4 events (ember snap, log settles, owl, bell), all generated in the browser. Start/Stop button, Render panel.
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
@@ -30,7 +30,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 - A page gives `mountRender` a `prepare()` that plans the whole file and returns `renderChunk(aS, bS)`. Chunks are 120 s and start PRE seconds early (the lead-in is dropped). The first request is the seam: the sound just past the end of the file, blended into the start.
 - Each looped noise buffer is made once per render (`makeBuffer` cache) and started at `tp mod length`, so it has no step at a chunk edge. The slow drift, the static's tuning and the wandering filters are `Wander` plans. The hum and the whine are computed from the file time (`sineBuffer`), so their phase continues.
-- Events are planned once (time, clip, speed, pan, seed). Sounds made by the page take a seeded random generator, so a sound that falls in two chunks is the same in both.
+- Events are planned once (time, clip, speed, pan, seed). Sounds generated in the browser take a seeded random generator, so a sound that falls in two chunks is the same in both.
 - Camp music: Glory's tunes ring on, so they cannot be cut into chunks. `GloryMusic.renderGroup` renders whole tunes (about 3 minutes) in their own offline context. `camp.html` holds only the groups near the current chunk in memory. Music starts after the seam length and stops (faded) before the last seam length, PRE and 2 s, so the loop wrap has no music to join.
 - Glory's code keeps its state in module variables. `renderGroup` schedules in one step and restores the variables before it waits, so a live performance survives a render (tested).
 - Live music: `GloryMusic.live` schedules 30 s ahead on a 500 ms timer (Glory uses 2 s), and does not stop when the tab is hidden.
@@ -85,7 +85,7 @@ What it needs:
 
 ## New sounds to consider (brainstorm)
 
-Choose a few; each is made by the page, so it needs no recording and can be rendered.
+Choose a few; each is generated in the browser, so it needs no recording and can be rendered.
 
 - **Water:** a brook (bandpassed noise with many small bubbles), surf (noise with a slow swell), lapping waves, dripping, rain on a window, distant thunder.
 - **Night:** crickets (pulsed tones in groups), frogs, a loon, wind chimes, a tent flap, pine-needle hush, snow hush.

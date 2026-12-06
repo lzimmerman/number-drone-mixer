@@ -229,7 +229,7 @@ function tone(c, dest, f, t, len, amp) {
   e.gain.setValueAtTime(amp, t + len - 0.004); e.gain.linearRampToValueAtTime(0, t + len);
   o.connect(e); e.connect(dest); o.start(t); o.stop(t + len + 0.01);
 }
-// A sound made by the page takes the time it starts and a random generator, so that a render, which may build
+// A sound generated in the browser takes the time it starts and a random generator, so that a render, which may build
 // the same sound in two chunks, makes it the same way both times.
 function dtmfDial(c, dest, t0, rnd) { // a dial tone, then a made-up number
   let t = t0 + 0.05;
@@ -276,8 +276,8 @@ const EVENTS = [
   { id: "e-radio", name: "Shortwave radio", init: 40, often: 25, clips: clipsWith("radio-", "tvstatic") },
   { id: "e-numbers", name: "Number station", init: 35, often: 15, clips: clipsWith("numbers-") },
   { id: "e-chirp", name: "Minitel chirp and typewriter bell", init: 40, often: 20, clips: clipsWith("minitel-", "typewriter-") },
-  { id: "e-dtmf", name: "Phone dialing (made by the page)", init: 40, often: 25, synth: dtmfDial },
-  { id: "e-sweep", name: "Radio tuning sweep (made by the page)", init: 45, often: 35, synth: tuningSweep },
+  { id: "e-dtmf", name: "Phone dialing (generated in the browser)", init: 40, often: 25, synth: dtmfDial },
+  { id: "e-sweep", name: "Radio tuning sweep (generated in the browser)", init: 45, often: 35, synth: tuningSweep },
 ];
 
 const buffers = {}; // decoded clips, for the live page

@@ -252,7 +252,7 @@ const DRONE = [
 const musicOptions = () => ({ tune: $("m-tune").value || null, season: $("m-season").value, night: $("m-night").checked });
 
 // ---------- things that happen now and then ----------
-// A sound made by the page takes the time it starts and a random generator, so that a render, which may build
+// A sound generated in the browser takes the time it starts and a random generator, so that a render, which may build
 // the same sound in two chunks, makes it the same way both times.
 function pop(c, dest, t, amp, rnd, ms) { // a short, dull burst of noise
   const n = Math.max(8, Math.round(c.sampleRate * ms / 1000)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
