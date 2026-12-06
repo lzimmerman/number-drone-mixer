@@ -66,16 +66,18 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 ## Master mixer (proposal, not started)
 
-The idea: one page with every generated sound, grouped by type or theme, and every setting of each sound (volume, drift, muffle, how often, and the like). The three pages then become starting mixes of that page.
+The idea: one page with every generated sound, grouped by type or theme, and every setting of each sound (volume, drift, muffle, how often, and the like). The three pages then become starting mixes of that page. The user confirmed the goal: after the sound checks, anyone can freely combine sounds from any group (Morse with frogs, for instance).
 
 Groups, as a first guess:
 
-- **Air and water:** wind, leaves, rain, room tone, static.
+- **Air and water:** wind, leaves, rain, a brook, surf, steady noise, dripping, thunder.
+- **Night:** crickets, the owl, wind chimes, frogs and loons (when added).
+- **Room and machine:** air conditioner, room tone, static.
 - **Fire:** fire rumble, fire crackle, ember snap, a log settles.
 - **Hums and tones:** mains hum and fan, the low hum with grit and throb, CRT whine.
 - **Signals and voice:** buzzer, number voice, Morse beeps, the interval tune, dial tones, a radio sweep.
 - **Music:** Glory's harp tunes.
-- **Now and then:** the owl, the bell, and the recorded clips (modem, floppy, printer, and the others).
+- **Now and then:** the bell, and the recorded clips (modem, floppy, printer, and the others).
 
 What it needs:
 
@@ -93,11 +95,13 @@ What it needs:
 
 The fire crackle loop is now 120 seconds with a lower cap on the loudest pop. At 24 and then 60 seconds its loudest pop returned on that clock, which the render analysis showed as a step recurring at the loop length.
 
-**Still to choose from** (the user picks one or two more):
+**Chosen after listening, and done:** an air conditioner (a layer: fan rush and mains hum in a 120 second loop; it winds down, clicks off, stays off about 16 seconds, then starts again) and wind chimes (a sound now and then: three to six struck tubes from a pentatonic set). Loudness alone at slider 40: air conditioner rms 340 (wind 460), chimes peak 1700 before the gain change. A 5 minute busy render had chunk-edge steps of 107 and 140 and a wrap step of 4; the air conditioner alone had a wrap step of 23.
+
+**Still to choose from** (the user picks one or two more; air conditioner and wind chimes are taken):
 
 - **Water:** lapping waves, rain on a window.
-- **Night:** frogs, a loon, wind chimes, a tent flap, pine-needle hush, snow hush.
-- **Room and machine:** fluorescent light buzz, a CRT degauss thump, a ticking clock, a UPS beep, a dial tone, a fax screech, an air conditioner cycling, a power supply's coil whine, hard drive spin-up.
+- **Night:** frogs, a loon, a tent flap, pine-needle hush, snow hush.
+- **Room and machine:** fluorescent light buzz, a CRT degauss thump, a ticking clock, a UPS beep, a dial tone, a fax screech, a power supply's coil whine, hard drive spin-up.
 - **Radio:** a heterodyne whistle between stations, a teletype, a carrier tone that fades in and out, Morse at other speeds, reversed speech.
 - **Calm tones for sleep:** a singing bowl, a slow sine pad, binaural beats (stereo only, so not in mono).
 - **Glory:** more of its scenes as music layers (the depths, the keep's choir), with the camp tunes as they are. Glory's header says its music is not written by AI, so no new tunes.
