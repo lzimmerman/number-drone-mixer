@@ -1,5 +1,5 @@
 "use strict";
-// Sounds that are only in the master mixer, not on the other pages. Needs common.js.
+// Sounds that are only in the master mixer, not on the other pages. Needs common.js and guitar-profile.js.
 // createMixerSounds(store) returns {layers, events, decode, render, setup(mx), mix}. Its recordings are in mixer-samples.js.
 function createMixerSounds(store) {
   const filter = (c, type, hz, q) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; if (q) f.Q.value = q; return f; };
@@ -36,6 +36,85 @@ function createMixerSounds(store) {
       } catch (e) { console.warn("could not decode", name, e); }
     }
   }
+
+  // ---- Guitar: a plucked string, and two generators that use what was found in a guitar recording (guitar-profile.js: the
+  // scale, how often each note was played, and the order and timing of the notes). Each plays one phrase of up to 9 seconds.
+  const gp = GUITAR_PROFILE, MODE_PCS = [9, 11, 0, 2, 4, 5, 7];   // A Aeolian
+  const gpHz = (m) => 440 * 2 ** ((m - 69) / 12);
+  const stringCache = new WeakMap();
+  // A string by Karplus-Strong: noise fed round a delay whose length sets the pitch, with a tuning filter for the fraction of a sample.
+  function guitarString(c, m) {
+    let cache = stringCache.get(c); if (!cache) stringCache.set(c, cache = new Map());
+    if (cache.has(m)) return cache.get(m);
+    const sr = c.sampleRate, N = sr / gpHz(m), L = Math.floor(N - 0.5), F = N - 0.5 - L, ap = (1 - F) / (1 + F);
+    const len = Math.round(sr * (m < 50 ? 4 : 3)), buf = c.createBuffer(1, len, sr), y = buf.getChannelData(0);
+    const r = mulberry32(m * 7919), decay = m < 50 ? 0.9996 : 0.9993;
+    let lp = 0;
+    for (let i = 0; i < L + 1; i++) { lp += 0.5 * ((r() * 2 - 1) - lp); y[i] = lp; }   // a softened burst
+    let zPrev = 0, sPrev = 0;
+    for (let i = L + 1; i < len; i++) {
+      const sm = 0.5 * (y[i - L] + y[i - L - 1]);
+      const z = ap * (sm - zPrev) + sPrev; zPrev = z; sPrev = sm;
+      y[i] = decay * z;
+    }
+    let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(y[i]));
+    for (let i = 0; i < len; i++) y[i] /= pk;
+    cache.set(m, buf);
+    return buf;
+  }
+  function pluckNote(c, dest, m, t, amp) {
+    const s = c.createBufferSource(); s.buffer = guitarString(c, m);
+    const g = c.createGain(); g.gain.value = amp;
+    const lp = filter(c, "lowpass", 2600 + 80 * (m - 40));
+    s.connect(lp); lp.connect(g); g.connect(dest);
+    s.start(t); s.stop(t + s.buffer.duration);
+  }
+  const pickBy = (rnd, items, weights) => {   // one of items, by weight
+    let x = rnd() * weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < items.length; i++) if ((x -= weights[i]) <= 0) return items[i];
+    return items[items.length - 1];
+  };
+  const MAX_PHRASE = 9;   // seconds; a string rings 4 more, and render.finish gives 14 seconds of lead-in
+
+  // The scale: a walk along A Aeolian between the lowest and highest note played, mostly by steps, favouring the notes that
+  // were played most (each pitch's own share, and a quarter of its pitch class's share in every octave).
+  const scaleNotes = [];
+  for (let m = gp.range[0]; m <= gp.range[1]; m++) if (MODE_PCS.includes(m % 12)) scaleNotes.push(m);
+  const pcShare = {}; for (const [m, w] of Object.entries(gp.weights)) pcShare[m % 12] = (pcShare[m % 12] || 0) + w;
+  const noteWeight = scaleNotes.map((m) => 0.03 + (gp.weights[m] || 0) + 0.25 * (pcShare[m % 12] || 0));
+  function guitarScale(c, dest, t0, rnd) {
+    let i = Math.floor(rnd() * scaleNotes.length), t = t0 + 0.05;
+    const count = 6 + Math.floor(rnd() * 8);
+    for (let k = 0; k < count && t - t0 < MAX_PHRASE; k++) {
+      pluckNote(c, dest, scaleNotes[i], t, 0.3 + rnd() * 0.2);
+      t += 0.35 + rnd() * rnd() * 1.1;
+      const steps = [-3, -2, -1, 1, 2, 3].filter((d) => i + d >= 0 && i + d < scaleNotes.length);
+      const w = steps.map((d) => ({ 1: 0.32, 2: 0.14, 3: 0.04 }[Math.abs(d)] * noteWeight[i + d]));
+      i += pickBy(rnd, steps, w);
+    }
+  }
+
+  // The riff: the notes follow the recording. After a note, the next comes from what followed the same two notes there (or,
+  // a quarter of the time, the same one note), so pieces of the riff come back in a new order, at the recorded pace.
+  const seqLen = gp.seq.length;
+  function nextPos(rnd, q) {
+    const two = [], one = [];
+    for (let j = 1; j < seqLen - 1; j++) if (gp.seq[j] === gp.seq[q]) {
+      one.push(j + 1);
+      if (q > 0 && gp.seq[j - 1] === gp.seq[q - 1]) two.push(j + 1);
+    }
+    const from = two.length && rnd() > 0.25 ? two : one;
+    return from.length ? from[Math.floor(rnd() * from.length)] : Math.floor(rnd() * seqLen);
+  }
+  function guitarRiff(c, dest, t0, rnd) {
+    let q = Math.floor(rnd() * seqLen), t = t0 + 0.05;
+    const count = 8 + Math.floor(rnd() * 9);
+    for (let k = 0; k < count && t - t0 < MAX_PHRASE; k++) {
+      pluckNote(c, dest, gp.seq[q], t, 0.3 + rnd() * 0.2);
+      t += Math.min(1.3, Math.max(0.3, gp.ioi[q])) * (0.85 + rnd() * 0.3);
+      q = nextPos(rnd, q);
+    }
+  }
   const layers = [
   { id: "x-ac", name: "Air conditioner", group: "Room and machine", init: 0, drift: 0.2,
     build(env, L) {
@@ -48,6 +127,8 @@ function createMixerSounds(store) {
   ];
   const events = [
     { id: "e-voice", name: "Number station voice (recording)", group: "Signals", init: 0, often: 60, clips: Object.keys(MIXER_SAMPLES) },
+    { id: "e-guitar-scale", name: "Guitar, notes along the scale (A Aeolian)", group: "Music", init: 0, often: 70, synth: guitarScale },
+    { id: "e-guitar-riff", name: "Guitar, the recorded riff (reshuffled)", group: "Music", init: 0, often: 70, synth: guitarRiff },
   ];
   const render = { finish() { return { pre: 14 }; } };   // the longest clip is 12 seconds
   return { layers, events, decode, render, setup() {}, mix: { sliders: [], selects: [], checks: [] } };

@@ -66,6 +66,13 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 4. **More generated sounds:** the user picks one or two from the list under "New sounds".
 5. **Sleep timer** that fades the sound out, for all pages.
 
+## Guitar sounds (mixer only)
+
+- The user's recording (about 1 minute of guitar) was read with pYIN pitch tracking. Its notes are A, B, C, D, E, F and G, with A as the tonic (lowest note, most played, the phrases end on it), so the mode is A Aeolian. The range is F2 to D4, and the guitar was about 12 cents flat (the sounds use A440). The recording is a riff of about 20 notes played three times, not a scale run.
+- `tools/build-guitar-profile.py` writes `guitar-profile.js`: the share of each note, the notes in order, and the seconds between them.
+- `e-guitar-scale` walks along A Aeolian, mostly by steps, favouring the notes played most. `e-guitar-riff` picks each next note from what followed the same two notes in the recording (a quarter of the time, the same one note), at the recorded pace. Each plays one phrase of up to 9 seconds, from a Karplus-Strong string, so the render lead-in of 14 seconds covers it.
+- Tested: a 3 minute solo render of each (no errors; pitch tracking finds only A Aeolian notes, within 2 cents of equal temperament; level about the same as the wind chimes and bell), `mixer-smoke.mjs`, `mixes-test.mjs` and `mobile-layout.mjs` pass with 22 events. Not tested: listening.
+
 ## Master mixer (built; the number station's voice is not in it)
 
 The idea: one page with every generated sound, grouped by type or theme, and every setting of each sound (volume, drift, muffle, how often, and the like). The three pages then become starting mixes of that page. The user confirmed the goal: after the sound checks, anyone can freely combine sounds from any group (Morse with frogs, for instance).
