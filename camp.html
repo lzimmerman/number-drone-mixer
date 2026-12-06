@@ -56,7 +56,7 @@
 <body>
 <main>
   <h1>Campfire Mixer</h1>
-  <p class="note">A fire, a gentle wind, soft rain, and now and then an owl or a distant bell. The page makes all of these itself, and it plays the harp tunes from the game Glory, which it also makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
+  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, and now and then an owl or a distant bell. The page makes all of these itself, and it plays the harp tunes from the game Glory, which it also makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -151,6 +151,7 @@ const FREQ = {
   "c-wind": { init: 350, lo: 200, hi: 650, period: 9, tc: 5 },
   "c-leaves": { init: 2200, lo: 1400, hi: 3600, period: 7, tc: 4 },
   "c-rain": { init: 3000, lo: 2400, hi: 3800, period: 11, tc: 6 },
+  "c-brook": { init: 1500, lo: 1000, hi: 2300, period: 8, tc: 4 },
 };
 function wanderFreq(env, id, param) {
   const f = FREQ[id];
@@ -195,6 +196,60 @@ function crackle(d, sr) {
   }
 }
 
+// A brook: noise that flutters quickly, with many small bubbles, each a short tone that rises in pitch.
+function brook(d, sr) {
+  let a = 0, target = 0.5;
+  for (let i = 0; i < d.length; i++) {
+    if (i % Math.round(sr / 45) === 0) target = rand(0.2, 1);
+    a += (target - a) * 0.004 * (44100 / sr);
+    d[i] *= 0.3 + a;
+  }
+  for (let t = 0; t < d.length / sr - 0.1; t += -Math.log(1 - Math.random()) * 0.04) {
+    const f0 = rand(500, 2400), n = Math.floor(rand(0.015, 0.05) * sr), s0 = Math.floor(t * sr), amp = 0.05 + 0.4 * Math.random() ** 2;
+    let ph = 0;
+    for (let i = 0; i < n && s0 + i < d.length; i++) {
+      ph += (2 * Math.PI * f0 * (1 + 3 * (i / n))) / sr;   // the pitch climbs to four times where it began
+      d[s0 + i] += amp * Math.sin(ph) * Math.sin(Math.PI * i / n) ** 2;
+    }
+  }
+}
+// Surf: waves that build over a few seconds and fall away more slowly. The noise grows louder and brighter as
+// a wave builds. The waves wrap round the end of the buffer, so the loop has no gap.
+function surf(d, sr) {
+  const n = d.length, env = new Float32Array(n);
+  for (let t = rand(1, 4); t < n / sr; t += rand(8, 14)) {
+    const rise = rand(3, 5), fall = rand(5, 8), peak = rand(0.5, 1);
+    for (let i = Math.floor(t * sr); i < (t + rise + fall) * sr; i++) {
+      const x = i / sr - t, e = peak * (x < rise ? Math.sin(HALF_PI * x / rise) ** 2 : Math.exp(-3 * (x - rise) / fall));
+      env[i % n] = Math.max(env[i % n], e);
+    }
+  }
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    y += (0.02 + 0.45 * env[i]) * (d[i] - y);
+    d[i] = y * (0.15 + 1.6 * env[i]) * 4;
+  }
+}
+// Crickets: four insects, each with its own pitch and speed. A chirp is a short run of pulses of a high tone.
+function crickets(d, sr) {
+  const len = d.length / sr;
+  for (let v = 0; v < 4; v++) {
+    const f = rand(4300, 5300), rate = rand(30, 42), pulses = 3 + Math.floor(Math.random() * 3), every = rand(0.45, 0.9), amp = rand(0.5, 1) * 0.35;
+    for (let t = rand(0, every); t < len - 0.3; t += every * rand(0.85, 1.2)) {
+      if (Math.random() < 0.03) t += rand(2, 6);   // now and then one stops for a few seconds
+      for (let k = 0; k < pulses; k++) {
+        const s0 = Math.floor((t + k / rate) * sr), n = Math.floor(0.011 * sr);
+        for (let i = 0; i < n && s0 + i < d.length; i++) d[s0 + i] += amp * Math.sin(2 * Math.PI * f * i / sr) * Math.sin(Math.PI * i / n) ** 2;
+      }
+    }
+  }
+}
+// Steady noise comes in three colours: brown is deep, pink is even, white is bright. The Colour slider blends them.
+let noiseGains = null;
+// (each colour is scaled so that all three are about as loud as the wind at the same slider)
+const noiseWeights = (v) => [0.5 * Math.max(0, 1 - v / 50), 0.23 * Math.max(0, 1 - Math.abs(v - 50) / 50), 0.5 * Math.max(0, (v - 50) / 50)];
+const colourText = (v) => (v < 20 ? "brown" : v < 40 ? "brown to pink" : v < 60 ? "pink" : v < 80 ? "pink to white" : "white");
+
 const DRONE = [
   { id: "c-wind", name: "Gentle wind", init: 40, drift: 0.75,
     build(env, L) {
@@ -232,6 +287,41 @@ const DRONE = [
       const hp = filter(env.c, "highpass", 600), bp = filter(env.c, "bandpass", FREQ["c-rain"].init, 0.3);
       wanderFreq(env, "c-rain", bp.frequency);
       s.connect(hp); hp.connect(bp); bp.connect(L.input);
+    } },
+  { id: "c-brook", name: "Brook", init: 0, drift: 0.25,
+    build(env, L) {
+      const s = noiseSource(env, "brook", 30, false, brook);
+      const hp = filter(env.c, "highpass", 350), bp = filter(env.c, "bandpass", FREQ["c-brook"].init, 0.5);
+      wanderFreq(env, "c-brook", bp.frequency);
+      const g = env.c.createGain(); g.gain.value = 0.6;
+      s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(L.input);
+    } },
+  { id: "c-surf", name: "Surf", init: 0, drift: 0.3,
+    build(env, L) {
+      const s = noiseSource(env, "surf", 64, false, surf);
+      const lp = filter(env.c, "lowpass", 5000), g = env.c.createGain(); g.gain.value = 0.13;
+      s.connect(lp); lp.connect(g); g.connect(L.input);
+    } },
+  { id: "c-crickets", name: "Crickets", init: 0, drift: 0.5,
+    build(env, L) {
+      const c = env.c, len = 60;
+      const s = c.createBufferSource(); s.buffer = makeBuffer(c, "crickets", len, (d) => crickets(d, c.sampleRate)); s.loop = true;
+      s.start(0, loopOffset(env, len));
+      const hp = filter(c, "highpass", 2500), g = c.createGain(); g.gain.value = 1.6;
+      s.connect(hp); hp.connect(g); g.connect(L.input);
+    } },
+  { id: "c-noise", name: "Steady noise", init: 0, drift: 0,
+    extra: `<div class="row"><label for="c-noise-colour">Colour</label><input type="range" id="c-noise-colour" min="0" max="100" value="50"><output id="c-noise-colour-o"></output></div>
+      <p class="note" style="margin:6px 0 0">Brown noise is deep, like a distant waterfall. Pink noise is even, like steady rain. White noise is bright, like a hiss.</p>`,
+    build(env, L) {
+      const c = env.c, w = noiseWeights(Number($("c-noise-colour").value));
+      const white = (d) => { for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.35; };
+      const gains = [["n-brown", true, null], ["n-pink", false, null], ["n-white", false, white]].map(([key, brown, shape], i) => {
+        const s = noiseSource(env, key, 10, brown, shape), g = c.createGain();
+        g.gain.value = w[i]; s.connect(g); g.connect(L.input);
+        return g;
+      });
+      if (!env.render) noiseGains = gains;
     } },
   { id: "c-music", name: "Harp tunes (from Glory)", init: 55, drift: 0,
     extra: `<div class="row"><label for="m-tune">Tune</label><select id="m-tune" style="flex:1"></select></div>
@@ -370,6 +460,10 @@ $("m-night").checked = store.get("m-night", "1") === "1";
   if (started) GloryMusic.live.set(musicOptions());
 }));
 
+bindSlider("c-noise-colour", (v) => {
+  if (noiseGains) noiseWeights(v).forEach((w, i) => noiseGains[i].gain.setTargetAtTime(w, ctx.currentTime, 0.1));
+}, colourText);
+
 const layerNodes = {};
 DRONE.forEach((g) => bindSlider(g.id, (v) => { const L = layerNodes[g.id]; if (L) L.level.gain.setTargetAtTime(gainOf(v), ctx.currentTime, 0.05); }));
 EVENTS.forEach((ev) => {
@@ -492,7 +586,7 @@ async function prepareRender({ minutes, sr, ch, seam, msg }) {
   } catch (e) { useBufferCache(false); throw e; }
 }
 mountMixes($("mixes"), { store, page: "camp", fileName: "campfire-mixes.json",
-  sliders: ["master"].concat(DRONE.map((g) => g.id), EVENTS.flatMap((ev) => [ev.id, ev.id + "-f"])),
+  sliders: ["master", "c-noise-colour"].concat(DRONE.map((g) => g.id), EVENTS.flatMap((ev) => [ev.id, ev.id + "-f"])),
   selects: ["m-tune", "m-season"], checks: ["m-night"] });
 mountRender($("render"), { store, fileBase: "campfire", prepare: prepareRender });
 </script>
