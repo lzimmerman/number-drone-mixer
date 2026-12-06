@@ -23,8 +23,9 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
+- `layout.css`: phone layout rules shared by the three mixer pages (labels above controls, selects that shrink, rows that wrap). Colours stay in each page.
 - `to-phone.sh`: WAV to m4a or mp3.
-- `tests/`: `run.sh` (number-station.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `index-mixes.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
+- `tests/`: `run.sh` (number-station.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `index-mixes.mjs`, `mobile-layout.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
 
 ## How the render of the new pages works
 
@@ -38,6 +39,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 ## Tests
 
+- `mobile-layout.mjs`: no page is wider than the screen at 320, 375 and 414 px. Before `layout.css`, every mixer page was 516 px wide at 375 px, so the right side ran off the screen: the long dropdowns (the voice list and the render format), the fixed-width labels and the value readouts caused it.
 - `mixes-test.mjs`, `index-mixes.mjs`: all three pages pass save, load, export, delete, import, wrong-page and junk files rejected, and persistence after a reload, with no console errors. Not tested: loading a mix while the sound is on (the sliders send their usual input event, so the sound should follow).
 
 - `hacker-smoke.mjs`: 25 of 25 clips decode, start/stop/start/stop works with nothing built twice, no console errors.

@@ -7,7 +7,7 @@ The state of the project, its design and its test numbers are in `PLAN.md`. This
 Everything is committed. The last push was `6df23c4` (saved mixes for the hacker and camp pages). Commits made after it are listed by `git log origin/main..`.
 
 1. Read `PLAN.md`, then `git log origin/main..` to see what is not pushed.
-2. The user is testing the three pages on GitHub Pages and will report. Fix what they find before starting anything new.
+2. The user is testing the three pages on GitHub Pages and will report. Firefox and Safari work. The phone layout was fixed with `layout.css` (it ran off the right edge); the user has not yet seen the fix on a real phone. Fix what they find before starting anything new.
 3. The number-station page is now `number-station.html`, and `index.html` is a landing page. Old links to the root address land on the landing page.
 4. Then the choices in `PLAN.md`, "Next steps".
 

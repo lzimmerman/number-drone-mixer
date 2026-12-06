@@ -1,0 +1,25 @@
+/* Layout rules for the phone, shared by number-station.html, hacker.html and camp.html.
+   Colours stay in each page. Without these rules the long lists and the fixed-width labels push the page wider
+   than the screen, and the right-hand side runs off it. */
+html { -webkit-text-size-adjust: 100%; }
+select, input[type=text], input[type=number] { max-width: 100%; min-width: 0; }
+input[type=range] { min-width: 0; }
+.row { flex-wrap: wrap; }
+.row > select, .row > input[type=text] { min-width: 0; }
+
+@media (max-width: 600px) {
+  body { padding: 16px 12px 48px; }
+  h1 { font-size: 1.7rem; }
+  .layer { padding: 10px 12px; }
+  /* the label takes a line of its own, and the slider and its value share the next line */
+  .row { gap: 4px 10px; }
+  .row > label { flex: 0 0 100%; min-width: 0; }
+  .row > input[type=range] { flex: 1 1 140px; }
+  .row > output { flex: 0 0 auto; min-width: 5ch; }
+  .row > select, .row > input[type=text] { flex: 1 1 160px; width: auto; }
+  .row > button { flex: 0 0 auto; }
+  /* the Start button, the mono box and the master slider each take the width they need, then wrap */
+  .top > .row { flex: 1 1 100% !important; min-width: 0 !important; }
+  .layer .head { gap: 4px 12px; }
+  pre, .file { overflow-wrap: anywhere; }
+}
