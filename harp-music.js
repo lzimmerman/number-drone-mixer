@@ -257,7 +257,8 @@ const tune = (name) => TUNES.find((t) => t.name === name);
 // in the Hollow Month the frost and the lullaby. Never the same tune twice running.
 function chooseTune() {
   const own = TUNES.find((t) => t.season === season);
-  const weighted = season === 'hollow' ? [[tune('the frost'), 5], [tune('the night watch'), 3], [tune('the long road'), 2]]
+  const weighted = season === 'random' ? TUNES.filter((t) => night || !t.night).map((t) => [t, 1])
+    : season === 'hollow' ? [[tune('the frost'), 5], [tune('the night watch'), 3], [tune('the long road'), 2]]
     : night ? [[tune('the night watch'), 5], [own, 3], ...ANY_DAY.map((t) => [t, 1])]
     : [[own, 4.5], ...ANY_DAY.map((t) => [t, 2.75])];
   const pool = weighted.filter(([t]) => t && t !== lastTune);

@@ -186,9 +186,9 @@ const DRONE = [
     build(env, L) { clipLoop(env, "fire", 2, 1.8).connect(L.input); } },
   { id: "c-music", name: "Harp tunes", group: "Music", init: 55, drift: 0,
     extra: `<div class="row"><label for="m-tune">Tune</label><select id="m-tune" style="flex:1"></select></div>
-      <div class="row"><label for="m-season">Season</label><select id="m-season" style="flex:1"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></div>
+      <div class="row"><label for="m-season">Season</label><select id="m-season" style="flex:1"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option><option value="random">Random (any tune)</option></select></div>
       <div class="row"><label for="m-night">Time</label><label style="min-width:0; color:var(--text)"><input type="checkbox" id="m-night"> Night (the lullaby plays most often)</label></div>
-      <p class="note" style="margin:6px 0 0">With "Mixed", the page picks a tune by the season and the time, and never the same tune twice running. A change starts with the next tune.</p>`,
+      <p class="note" style="margin:6px 0 0">With "Mixed", the page picks a tune by the season and the time, and never the same tune twice running. With the season "Random", every tune is as likely as any other (the lullaby only when Night is on). A change starts with the next tune.</p>`,
     build(env, L) {
       if (env.render) { // the music was rendered in whole phrases beforehand: see prepareRender
         const m = env.music;

@@ -49,6 +49,11 @@ if "export " in text.replace("// ", "//"):
         if line.startswith("export "):
             sys.exit("an export is left: " + line)
 
+# 5. A season of "random": any tune, whatever the season (the lullaby only when Night is on). Never the same tune twice running.
+replace_once("  const weighted = season === 'hollow' ?",
+             "  const weighted = season === 'random' ? TUNES.filter((t) => night || !t.night).map((t) => [t, 1])\n    : season === 'hollow' ?",
+             "chooseTune")
+
 for needed in ["function playTune(", "const SCENES =", "function newBus()", "let onlyTune", "const TUNE_NAMES"]:
     if needed not in text:
         sys.exit(f"missing in the music source: {needed}")

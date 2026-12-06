@@ -66,6 +66,10 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 4. **More generated sounds:** the user picks one or two from the list under "New sounds".
 5. **Sleep timer** that fades the sound out, for all pages.
 
+## Harp season "Random"
+
+The season list has a fifth choice, Random: every tune is as likely as any other, never the same twice running, and the lullaby only when Night is ticked. It is a patch in `tools/build-harp-music.py` (step 5) to `chooseTune`; the Glory source is unchanged. Tested: 2000 draws each, all tunes even (about 250 to 310), no repeats.
+
 ## Guitar sounds (mixer only)
 
 - The user's recording (about 1 minute of guitar) was read with pYIN pitch tracking. Its notes are A, B, C, D, E, F and G, with A as the tonic (lowest note, most played, the phrases end on it), so the mode is A Aeolian. The range is F2 to D4, and the guitar was about 12 cents flat (the sounds use A440). The recording is a riff of about 20 notes played three times, not a scale run.
