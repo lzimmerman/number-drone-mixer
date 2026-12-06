@@ -1,0 +1,33 @@
+// Saved-mix test for index.html (the other two pages are covered by mixes-test.mjs): save, load, export, delete,
+// import, a junk file, and the mixes surviving a reload. usage: node index-mixes.mjs
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mixes-"));
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
+const problems = []; page.on("pageerror", (e) => problems.push(e.message)); page.on("console", (m) => { if (["error","warning"].includes(m.type())) problems.push(m.text()); }); page.on("dialog", (d) => d.accept());
+await page.goto(new URL("../index.html", import.meta.url).href);
+const set = (id, v) => page.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, [id, v]);
+const get = (id) => page.evaluate((id) => document.getElementById(id).value, id);
+const ids = await page.$$eval("input[type=range]", (e) => e.map((x) => x.id).filter((i) => i.startsWith("g-")));
+const ok = {};
+await set(ids[0], 77); await set("hum-grit", 33);
+await page.fill("#p-name", "one"); await page.click("#p-save");
+await set(ids[0], 5); await set("hum-grit", 0);
+await page.selectOption("#p-list", "one");
+ok.loaded = (await get(ids[0])) === "77" && (await get("hum-grit")) === "33";
+const dl = page.waitForEvent("download"); await page.click("#p-export"); await (await dl).saveAs(dir + "/idx.json");
+const data = JSON.parse(fs.readFileSync(dir + "/idx.json", "utf8")); ok.exported = data.drone_mixer === 1 && "one" in data.mixes;
+await page.selectOption("#p-list", "one"); await page.click("#p-delete");
+await page.setInputFiles("#p-import-in", dir + "/idx.json");
+await page.waitForFunction(() => /^Imported/.test(document.getElementById("p-msg").textContent));
+ok.imported = (await page.$$eval("#p-list option", (o) => o.map((x) => x.value))).includes("one");
+fs.writeFileSync(dir + "/junk.json", "{no");
+await page.setInputFiles("#p-import-in", dir + "/junk.json");
+await page.waitForFunction(() => /not a Drone Mixer file/.test(document.getElementById("p-msg").textContent));
+await page.reload(); ok.persisted = (await page.$$eval("#p-list option", (o) => o.map((x) => x.value))).includes("one");
+ok.noErrors = problems.length === 0; if (problems.length) ok.problems = problems;
+console.log(JSON.stringify(ok)); await browser.close();
+process.exit(Object.values(ok).every((v) => v === true) ? 0 : 1);

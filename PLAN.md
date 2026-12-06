@@ -1,0 +1,100 @@
+# Drone Mixer plan
+
+This file says where the project stands and what comes next. `HANDOFF.md` is only for the next session's first minutes.
+
+## Where it stands
+
+Three pages make calm background sound in the browser, each with sliders, a Start/Stop button, saved mixes (save, load, delete, export, import) and a render to a WAV file:
+
+| Page | Mood | Sounds |
+|---|---|---|
+| `index.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
+| `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 made by the page) |
+| `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, harp tunes from Glory, and 4 sounds now and then |
+
+All three are on GitHub Pages. The user has listened to the live pages and found them good; nobody has yet listened to a rendered file of the two new pages, or tried them on a phone.
+
+## What exists
+
+- `index.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
+- `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 made by the page), speaker-tone filter. Start/Stop button, Render panel.
+- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, Glory harp tunes with tune/season/night controls), 4 events (ember snap, log settles, owl, bell), all made by the page. Start/Stop button, Render panel.
+- `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
+- `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
+- `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
+- `to-phone.sh`: WAV to m4a or mp3.
+- `tests/`: `run.sh` (index.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `index-mixes.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
+
+## How the render of the new pages works
+
+- A page gives `mountRender` a `prepare()` that plans the whole file and returns `renderChunk(aS, bS)`. Chunks are 120 s and start PRE seconds early (the lead-in is dropped). The first request is the seam: the sound just past the end of the file, blended into the start.
+- Each looped noise buffer is made once per render (`makeBuffer` cache) and started at `tp mod length`, so it has no step at a chunk edge. The slow drift, the static's tuning and the wandering filters are `Wander` plans. The hum and the whine are computed from the file time (`sineBuffer`), so their phase continues.
+- Events are planned once (time, clip, speed, pan, seed). Sounds made by the page take a seeded random generator, so a sound that falls in two chunks is the same in both.
+- Camp music: Glory's tunes ring on, so they cannot be cut into chunks. `GloryMusic.renderGroup` renders whole tunes (about 3 minutes) in their own offline context. `camp.html` holds only the groups near the current chunk in memory. Music starts after the seam length and stops (faded) before the last seam length, PRE and 2 s, so the loop wrap has no music to join.
+- Glory's code keeps its state in module variables. `renderGroup` schedules in one step and restores the variables before it waits, so a live performance survives a render (tested).
+- Live music: `GloryMusic.live` schedules 30 s ahead on a 500 ms timer (Glory uses 2 s), and does not stop when the tab is hidden.
+- Buttons: `Start sound` builds everything on the first click, then toggles `ctx.suspend()` / `ctx.resume()`. The event and drift timers check `started`.
+
+## Tests
+
+- `mixes-test.mjs`, `index-mixes.mjs`: all three pages pass save, load, export, delete, import, wrong-page and junk files rejected, and persistence after a reload, with no console errors. Not tested: loading a mix while the sound is on (the sliders send their usual input event, so the sound should follow).
+
+- `hacker-smoke.mjs`: 25 of 25 clips decode, start/stop/start/stop works with nothing built twice, no console errors.
+- `camp-smoke.mjs`: all events play (peak 0.10), the music alone peaks at 0.06 at its default, silence when its level is 0, the toggle works, no console errors.
+- A 35 minute camp render (everything on, events "busy") took 181 s (about 5 s a minute, so a 2 hour file takes about 10 minutes): 17 chunk edges with a worst step of 418 against a p99.9 step of 1748, wrap step 134. A 15 minute music-only render with the frost, winter and night (the longest tune) had no cut-off phrase. The crackle loop was 24 s and its loudest pop came back on that clock, so it is now 60 s with softer peaks.
+- Renders (5 and 6 minutes, many events "busy"): chunk-edge steps 52 to 376 against a p99.9 step of about 1000 (hacker 76 to 83 against 552), wrap steps 38 to 82. Hacker also in 22.05 kHz mono and in stereo, camp in 22.05 kHz mono: no errors. Camp music alone: silent for the first 10 s and the last 15 s, present between.
+- A render started while the live camp music plays does not disturb the live music.
+- Not tested: Firefox and Safari, the Chrome save dialog (`showSaveFilePicker`; the tests use the download fallback), renders over 6 minutes, a phone, and above all listening.
+
+## Notes on index.html
+
+- Live mix: drift gain feeds a level gain (slider squared), then master and a limiter. Track sliders use a decibel curve (`levelGain`, 60 dB range).
+- `humMix()` turns Grit and Throb into gains. `Looper` schedules overlapping track copies about 30 s ahead with equal-power fades. Saved mixes are `dm.presets` in `localStorage`. `renderRange` renders 120 s chunks with 12 s of lead-in, with the tracks and the hum mixed in JavaScript so that they continue across chunks.
+- Checked by ear (user): the live mix, the voice at low volume, the hum and pitch slider, mono play, a rendered file and its seam, a 40 minute render on a phone.
+- Not tested: the 22.05 kHz mono formats and a 6 hour mp3. The saved-mix buttons pass `tests/index-mixes.mjs`.
+
+## Next steps
+
+1. **Try the pages on GitHub Pages** (user, away from the Mac): the Stop button, saved mixes, one render, a locked phone screen, Safari.
+2. **Listen and tune.** The fire crackle, the wind and the layer balance on `camp.html`. If the crackle sounds thin, cut 3 to 5 CC0 fire recordings from Freesound (follow `tools/build-samples.py` and `samples/SOURCES.md`). Listen to the hacker clips too, and drop the weak ones.
+3. **Master mixer** (to discuss, see below).
+4. **New generated sounds** (to choose from the list below).
+5. **Sleep timer** that fades the sound out, for all pages.
+
+## Master mixer (proposal, not started)
+
+The idea: one page with every generated sound, grouped by type or theme, and every setting of each sound (volume, drift, muffle, how often, and the like). The three pages then become starting mixes of that page.
+
+Groups, as a first guess:
+
+- **Air and water:** wind, leaves, rain, room tone, static.
+- **Fire:** fire rumble, fire crackle, ember snap, a log settles.
+- **Hums and tones:** mains hum and fan, the low hum with grit and throb, CRT whine.
+- **Signals and voice:** buzzer, number voice, Morse beeps, the interval tune, dial tones, a radio sweep.
+- **Music:** Glory's harp tunes.
+- **Now and then:** the owl, the bell, and the recorded clips (modem, floppy, printer, and the others).
+
+What it needs:
+
+- **A sound library.** Each sound becomes an entry with a name, a group, its settings and a `build(env)` function, as the layer lists in `hacker.html` and `camp.html` already are. The pages then list which entries they use and at what level. Moving the code into one file (`sounds.js`) is the main work, and each page's render keeps working through the same `env` object.
+- **One file format** for saved mixes that names its sounds, and still loads the files that exist now.
+- **Decisions:** how the number voice fits (it uses the browser's speech and cannot be rendered); whether `index.html` moves to the shared render code first; whether a mix lists only the sounds it uses.
+
+**In the meantime** (to discuss): move the current number-station page to its own file, for example `number-station.html`, and make `index.html` a short landing page that links the three pages now and the master mixer later. This changes the published root address, so the README links, `tests/run.sh` and `tests/render.mjs` would change with it. The browser's saved settings use the prefix `dm.` and would not be lost.
+
+## New sounds to consider (brainstorm)
+
+Choose a few; each is made by the page, so it needs no recording and can be rendered.
+
+- **Water:** a brook (bandpassed noise with many small bubbles), surf (noise with a slow swell), lapping waves, dripping, rain on a window, distant thunder.
+- **Night:** crickets (pulsed tones in groups), frogs, a loon, wind chimes, a tent flap, pine-needle hush, snow hush.
+- **Room and machine:** fluorescent light buzz, a CRT degauss thump, a ticking clock, a UPS beep, a dial tone, a fax screech, an air conditioner cycling, a power supply's coil whine, hard drive spin-up.
+- **Radio:** a heterodyne whistle between stations, a teletype, a carrier tone that fades in and out, Morse at other speeds, reversed speech.
+- **Calm tones for sleep:** pink, brown and white noise as plain layers, a singing bowl, a slow sine pad, binaural beats (stereo only, so not in mono).
+- **Glory:** more of its scenes as music layers (the depths, the keep's choir), with the camp tunes as they are. Glory's header says its music is not written by AI, so no new tunes.
+
+## Later
+
+- A radio-style number voice made with the Mac `say` command, filtered by the page and so renderable.
+- A myNoise-style band mixer that splits one track into about ten bands.
+- A seeded random generator, so a render can be repeated.
