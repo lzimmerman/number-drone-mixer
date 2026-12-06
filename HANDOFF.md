@@ -4,22 +4,23 @@ The state of the project, its design and its test numbers are in `PLAN.md`. This
 
 ## Pick up here
 
-Everything is committed. The last push was `57d3720`. Unpushed on `main`: the cave drips, the removal of Glory references (files renamed to `harp-music.js`, `HarpMusic`), the baseline tests. Commits made after it are listed by `git log origin/main..`.
+Everything is committed and pushed (last push `07e9a5b`). The live pages are at https://lzimmerman.github.io/number-drone-mixer/.
 
-1. Read `PLAN.md`, then `git log origin/main..` to see what is not pushed.
-2. The user is testing the three pages on GitHub Pages and will report. Firefox and Safari work. The phone layout was fixed with `layout.css` (it ran off the right edge); the user has not yet seen the fix on a real phone. Fix what they find before starting anything new.
-3. The number-station page is now `number-station.html`, and `index.html` is a landing page. Old links to the root address land on the landing page.
-4. New sounds on the camp page (heard by the user: surf and steady noise are good; crickets are fine if soft, so they were turned down; the brook and the recorded fire sound good; the first recorded drip (limekiln) was too noisy, so the cave drips replaced it (`42d3501`, not yet heard); thunder not yet heard). The air conditioner (layer) and wind chimes (event) were added after: tested, not yet heard. The full list of other ideas, and the sampling candidates (fire crackle first), are in `PLAN.md`; the user may pick more.
-5. **Master mixer built** (`mixer.html`, pushed). Parts: `engine.js` (graph, Start/Stop, sliders, events, chunked render, group volumes, sleep timer, `mergeRender`) and the sound sets `sounds-camp.js`, `sounds-hacker.js`, `sounds-station.js` (buzzer, hum with pitch/grit/throb, interval tune, Morse) and `sounds-mixer.js` (sounds only in the mixer: the air conditioner, `x-ac`, and a recorded number station voice, `e-voice`, from `mixer-samples/`). Each sound has a `group`; hacker events have `speaker: true`. New mixer-only sounds go in `sounds-mixer.js`. The Conet Project recordings were not used, because no licence for reuse was found. The hacker and camp renders matched the seeded baseline until the air conditioner moved (dropping a layer changes the order of random draws, so take a new baseline). Tests: `tests/mixer-smoke.mjs` (all at zero, start, group volume, a 3 s sleep timer), and the saved-mix and phone-layout tests include the mixer. The station sounds were levelled to the wind (rms about 460 at slider 40 for the hum and buzzer; the events peak at 2800 to 3800). **Not heard by the user yet.** Possible next: the sleep timer on the hacker and camp pages, a mixer link on the old pages, more sounds from `PLAN.md`.
-6. Then the choices in `PLAN.md`, "Next steps".
+1. Read `PLAN.md`. The user is testing on GitHub Pages and will report. Fix what they find before starting anything new.
+2. **The Master Mixer (`mixer.html`) is the main mixer.** The user has heard the new sounds (hum, buzzer, tune, Morse, recorded number voice, cave drips, air conditioner), the group sliders and the layout, and likes them. The sleep timer was being tested when this note was written. Not yet tried: a real phone, a locked screen, a Safari render.
+3. The page has a "Main settings" box (Start, mono, master, speaker tone, sleep timer), then one collapsible box for each group. Each box starts closed. Its group slider is at the top, then its always-on sounds, then the sounds that come now and then. The group order is Fire, Air and water, Night, Music, Computers, Room and machine, Radio, Signals (the `ORDER` list in `mixer.html`).
+4. Parts: `engine.js` (graph, Start/Stop, sliders, groups, events, chunked render, sleep timer, `mergeRender`); the sound sets `sounds-camp.js`, `sounds-hacker.js`, `sounds-station.js`; and `sounds-mixer.js` (sounds only in the mixer: the air conditioner `x-ac` and the recorded number voice `e-voice`, from `mixer-samples/`). Each sound has a `group`; hacker events have `speaker: true`. New mixer-only sounds go in `sounds-mixer.js`. The camp, hacker and number-station pages still work on their own.
+5. The Conet Project recordings were not used, because no licence for reuse was found.
+6. The camp and hacker renders matched the seeded baseline until the air conditioner moved. Dropping a layer changes the order of random draws, so take a new baseline before the next refactor.
+7. Possible next, only on request: the sleep timer and collapsible groups on the camp and hacker pages; a mixer link on the old pages; more sounds from `PLAN.md` (frogs, loon, ticking clock); real recordings for the owl, bell and chimes.
 
 ## Half done
 
-Nothing. The camp and hacker pages have not been heard as rendered files, and the fire crackle and wind have not been heard by anyone.
+Nothing. Thunder and the wind chimes have not been heard in a render by anyone.
 
 ## Last tests
 
-All smoke, render and saved-mix tests pass (`tests/hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `index-mixes.mjs`; renders with `render-page.mjs` and `analyze.py`). The numbers are in `PLAN.md`.
+All pass: `tests/mixer-smoke.mjs`, `camp-smoke.mjs`, `hacker-smoke.mjs`, `mixes-test.mjs` (hacker, camp, mixer), `mobile-layout.mjs` (no page wider than the screen at 320, 375 and 414 px). A 4 minute mixed render was clean (wrap step 301, chunk edge 326, p99.9 step 722). The numbers are in `PLAN.md`.
 
 ## Before any push
 
