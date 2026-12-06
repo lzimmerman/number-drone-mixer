@@ -19,7 +19,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - `index.html`: a landing page that links the three pages.
 - `number-station.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
 - `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 generated in the browser), speaker-tone filter. Start/Stop button, Render panel.
-- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, brook, surf, crickets, dripping, steady noise with a colour slider, Glory harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 5 events (ember snap, log settles, owl, bell, thunder), all generated in the browser. Start/Stop button, Render panel.
+- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, a recorded fire, rain, a recorded brook, surf, crickets, recorded dripping, an air conditioner, steady noise with a colour slider, Glory harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 6 events (ember snap, log settles, owl, bell, wind chimes, thunder). Everything is generated in the browser except the three recordings (`camp-samples/`, packed into `camp-samples.js` by `tools/build-camp-samples.py`; credits in `camp-samples/SOURCES.md`). Start/Stop button, Render panel.
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
@@ -112,7 +112,7 @@ Generated sounds are rendered easily and never repeat, but some sounds may be be
 
 - **Fire crackle:** the generated crackle is already pretty good (the user's verdict), so this is only a candidate, to compare against.
 - **Owl, and other birds or animals:** the synthesized owl is simple.
-- **Brook and dripping (the user's verdict after listening):** the generated versions do not work. Keep each only if a recording replaces it. The generated ones stay until then.
+- **Brook, dripping and a fire: done.** The generated brook and dripping did not work, so recordings replaced them (same layer ids, so saved mixes still load). The user chose Freesound clips 2, 3 and 6 from six candidates; the generated fire crackle stays, and the recorded fire is a second layer to compare. Each recording is a loop with its end blended into its start (3 s for the brook, 2 s for the others). Solo at slider 40: brook rms 451, drip 378, fire 444 (wind 463); wrap steps 131, 76 and 9 against p99.9 steps of 1100 to 1300.
 - **Distant bell** and **wind chimes:** real metal has a richer decay.
 - **Frogs and loons:** hard to generate well.
 - **Rain on a window, and thunder.**

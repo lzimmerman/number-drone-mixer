@@ -9,7 +9,7 @@ Everything is committed. The last push was `6ff595e` (dripping and thunder). Com
 1. Read `PLAN.md`, then `git log origin/main..` to see what is not pushed.
 2. The user is testing the three pages on GitHub Pages and will report. Firefox and Safari work. The phone layout was fixed with `layout.css` (it ran off the right edge); the user has not yet seen the fix on a real phone. Fix what they find before starting anything new.
 3. The number-station page is now `number-station.html`, and `index.html` is a landing page. Old links to the root address land on the landing page.
-4. New sounds on the camp page (heard by the user: surf and steady noise are good; crickets are fine if soft, so they were turned down; the brook and dripping need recordings; thunder not yet heard). The air conditioner (layer) and wind chimes (event) were added after: tested, not yet heard. The full list of other ideas, and the sampling candidates (fire crackle first), are in `PLAN.md`; the user may pick more.
+4. New sounds on the camp page (heard by the user: surf and steady noise are good; crickets are fine if soft, so they were turned down; the brook and dripping were replaced by recordings (a recorded fire was added too; not yet heard in the page); thunder not yet heard). The air conditioner (layer) and wind chimes (event) were added after: tested, not yet heard. The full list of other ideas, and the sampling candidates (fire crackle first), are in `PLAN.md`; the user may pick more.
 5. Then the choices in `PLAN.md`, "Next steps".
 
 ## Half done

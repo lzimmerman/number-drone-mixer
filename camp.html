@@ -56,7 +56,7 @@
 <body>
 <main>
   <h1>Campfire Mixer</h1>
-  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, dripping, an air conditioner, and now and then an owl, a distant bell, wind chimes, or thunder. The page makes all of these itself, and it plays the harp tunes from the game Glory, which it also makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
+  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, dripping, an air conditioner, and now and then an owl, a distant bell, wind chimes, or thunder. The page makes most of these itself. The brook, the dripping and one of the fires are short recordings that repeat. It also plays the harp tunes from the game Glory, which it makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -84,6 +84,7 @@
 </main>
 
 <script src="glory-music.js"></script>
+<script src="camp-samples.js"></script>
 <script src="common.js"></script>
 <script>
 "use strict";
@@ -151,7 +152,6 @@ const FREQ = {
   "c-wind": { init: 350, lo: 200, hi: 650, period: 9, tc: 5 },
   "c-leaves": { init: 2200, lo: 1400, hi: 3600, period: 7, tc: 4 },
   "c-rain": { init: 3000, lo: 2400, hi: 3800, period: 11, tc: 6 },
-  "c-brook": { init: 1500, lo: 1000, hi: 2300, period: 8, tc: 4 },
 };
 function wanderFreq(env, id, param) {
   const f = FREQ[id];
@@ -196,23 +196,6 @@ function crackle(d, sr) {
   }
 }
 
-// A brook: noise that flutters quickly, with many small bubbles, each a short tone that rises in pitch.
-function brook(d, sr) {
-  let a = 0, target = 0.5;
-  for (let i = 0; i < d.length; i++) {
-    if (i % Math.round(sr / 45) === 0) target = rand(0.2, 1);
-    a += (target - a) * 0.004 * (44100 / sr);
-    d[i] *= 0.3 + a;
-  }
-  for (let t = 0; t < d.length / sr - 0.1; t += -Math.log(1 - Math.random()) * 0.04) {
-    const f0 = rand(500, 2400), n = Math.floor(rand(0.015, 0.05) * sr), s0 = Math.floor(t * sr), amp = 0.05 + 0.4 * Math.random() ** 2;
-    let ph = 0;
-    for (let i = 0; i < n && s0 + i < d.length; i++) {
-      ph += (2 * Math.PI * f0 * (1 + 3 * (i / n))) / sr;   // the pitch climbs to four times where it began
-      d[s0 + i] += amp * Math.sin(ph) * Math.sin(Math.PI * i / n) ** 2;
-    }
-  }
-}
 // Surf: waves that build over a few seconds and fall away more slowly. The noise grows louder and brighter as
 // a wave builds. The waves wrap round the end of the buffer, so the loop has no gap.
 function surf(d, sr) {
@@ -244,26 +227,29 @@ function crickets(d, sr) {
     }
   }
 }
-// Dripping: single drops at uneven intervals. A drop is a short tone that rises in pitch as it fades, with a tiny
-// click at the start and two fading echoes. The echoes wrap round the end of the buffer, so the loop has no gap.
-function drips(d, sr) {
-  const n = d.length;
-  const add = (t, f0, amp) => {
-    const s0 = Math.floor(t * sr), len = Math.floor(0.12 * sr), tau = rand(0.018, 0.04) * sr;
-    let ph = 0;
-    for (let i = 0; i < len; i++) {
-      ph += (2 * Math.PI * f0 * (1 + 0.6 * (1 - Math.exp(-i / (0.008 * sr))))) / sr;
-      d[(s0 + i) % n] += amp * Math.sin(ph) * Math.exp(-i / tau);
-    }
-    for (let i = 0; i < Math.floor(0.002 * sr); i++) d[(s0 + i) % n] += amp * 0.5 * (Math.random() * 2 - 1) * (1 - i / (0.002 * sr));
-  };
-  for (let t = rand(0.3, 1.5); t < n / sr; t += rand(0.7, 3.5)) {
-    const f0 = rand(900, 2600), amp = rand(0.3, 1);
-    add(t, f0, amp);
-    const e1 = rand(0.18, 0.4);
-    add(t + e1, f0 * rand(0.95, 1.05), amp * 0.4);
-    add(t + e1 + rand(0.18, 0.4), f0 * rand(0.95, 1.05), amp * 0.15);
+// Recorded clips (CC0 from Freesound, see camp-samples/SOURCES.md): the brook, dripping and a campfire. Each is made into
+// a loop by blending its end into its start (equal power over `fade` seconds), so the loop has no seam.
+const clips = {};   // decoded clips, for the live page
+async function decodeInto(c, into) {
+  for (const name of Object.keys(CAMP_SAMPLES)) {
+    try {
+      const bin = atob(CAMP_SAMPLES[name].split(",")[1]);
+      into[name] = await c.decodeAudioData(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)).buffer);
+    } catch (e) { console.warn("could not decode", name, e); }
   }
+}
+function clipLoop(env, name, fade, gain) {
+  const c = env.c, src = (env.render ? env.render.clips : clips)[name];
+  const sr = src.sampleRate, N = src.length - Math.round(fade * sr), X = src.length - N;
+  const s = c.createBufferSource(); s.loop = true;
+  s.buffer = makeBuffer(c, "clip-" + name, N / sr, (d) => {
+    const a = src.getChannelData(0);
+    for (let i = 0; i < N; i++) d[i] = a[i];
+    for (let i = 0; i < X; i++) { const th = (Math.PI / 2) * (i / X); d[i] = a[i] * Math.sin(th) + a[N + i] * Math.cos(th); }
+  });
+  s.start(0, loopOffset(env, N / sr));
+  const g = c.createGain(); g.gain.value = gain; s.connect(g);
+  return g;
 }
 // An air conditioner: a fan's low rush and a mains hum (60, 120 and 180 Hz fit the loop whole, so it wraps cleanly). Over
 // the 120 seconds it winds down, stays off for a while, clicks and winds up again, which is its cycle.
@@ -331,14 +317,8 @@ const DRONE = [
       wanderFreq(env, "c-rain", bp.frequency);
       s.connect(hp); hp.connect(bp); bp.connect(L.input);
     } },
-  { id: "c-brook", name: "Brook", init: 0, drift: 0.25,
-    build(env, L) {
-      const s = noiseSource(env, "brook", 30, false, brook);
-      const hp = filter(env.c, "highpass", 350), bp = filter(env.c, "bandpass", FREQ["c-brook"].init, 0.5);
-      wanderFreq(env, "c-brook", bp.frequency);
-      const g = env.c.createGain(); g.gain.value = 0.6;
-      s.connect(hp); hp.connect(bp); bp.connect(g); g.connect(L.input);
-    } },
+  { id: "c-brook", name: "Brook (recording)", init: 0, drift: 0.25,
+    build(env, L) { clipLoop(env, "brook", 3, 2.3).connect(L.input); } },
   { id: "c-surf", name: "Surf", init: 0, drift: 0.3,
     build(env, L) {
       const s = noiseSource(env, "surf", 64, false, surf);
@@ -366,14 +346,10 @@ const DRONE = [
       });
       if (!env.render) noiseGains = gains;
     } },
-  { id: "c-drip", name: "Dripping", init: 0, drift: 0.3,
-    build(env, L) {
-      const c = env.c, len = 60;
-      const s = c.createBufferSource(); s.buffer = makeBuffer(c, "drips", len, (d) => drips(d, c.sampleRate)); s.loop = true;
-      s.start(0, loopOffset(env, len));
-      const hp = filter(c, "highpass", 300), g = c.createGain(); g.gain.value = 0.85;
-      s.connect(hp); hp.connect(g); g.connect(L.input);
-    } },
+  { id: "c-drip", name: "Dripping (recording)", init: 0, drift: 0.3,
+    build(env, L) { clipLoop(env, "drip", 2, 2).connect(L.input); } },
+  { id: "c-firerec", name: "Fire (recording)", init: 0, drift: 0.3,
+    build(env, L) { clipLoop(env, "fire", 2, 1.8).connect(L.input); } },
   { id: "c-ac", name: "Air conditioner", init: 0, drift: 0.2,
     build(env, L) {
       const c = env.c, len = 120;
@@ -587,6 +563,7 @@ $("start").addEventListener("click", async () => {
       $("start").disabled = true; $("start").textContent = "Starting...";
       const env = liveEnv();
       await env.c.resume();
+      await decodeInto(env.c, clips);
       DRONE.forEach((g) => {
         const L = makeDroneLayer(env, g.id, g.drift);
         layerNodes[g.id] = L; g.build(env, L);
@@ -619,7 +596,8 @@ async function prepareRender({ minutes, sr, ch, seam, msg }) {
   useBufferCache(true);
   try {
     const total = minutes * 60, tEnd = total + seam + 40;
-    const R = { levels: {}, wander: {}, freq: {}, plan: [], masterGain: Number($("master").value) / 100 };
+    const R = { levels: {}, wander: {}, freq: {}, plan: [], clips: {}, masterGain: Number($("master").value) / 100 };
+    await decodeInto(new OfflineCtx(1, 1, sr), R.clips);
     DRONE.forEach((g) => {
       R.levels[g.id] = gainOf(Number($(g.id).value));
       R.wander[g.id] = new Wander(1, 8, 6, () => rand(1 - g.drift, 1), tEnd);
