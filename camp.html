@@ -56,7 +56,7 @@
 <body>
 <main>
   <h1>Campfire Mixer</h1>
-  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, and now and then an owl or a distant bell. The page makes all of these itself, and it plays the harp tunes from the game Glory, which it also makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
+  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, dripping, and now and then an owl, a distant bell, or thunder. The page makes all of these itself, and it plays the harp tunes from the game Glory, which it also makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -192,7 +192,7 @@ function crackle(d, sr) {
   const len = d.length / sr;
   for (let t = rand(0.02, 0.2); t < len - 0.05; t += -Math.log(1 - Math.random()) * 0.22) {
     const run = Math.random() < 0.2 ? 2 + Math.floor(Math.random() * 5) : 1;
-    for (let k = 0; k < run; k++) addPop(d, sr, t + k * rand(0.004, 0.035), (0.1 + 0.9 * Math.random() ** 4) * 1.3, Math.random() < 0.1);
+    for (let k = 0; k < run; k++) addPop(d, sr, t + k * rand(0.004, 0.035), (0.1 + 0.9 * Math.random() ** 4) * 0.9, Math.random() < 0.1);
   }
 }
 
@@ -244,6 +244,27 @@ function crickets(d, sr) {
     }
   }
 }
+// Dripping: single drops at uneven intervals. A drop is a short tone that rises in pitch as it fades, with a tiny
+// click at the start and two fading echoes. The echoes wrap round the end of the buffer, so the loop has no gap.
+function drips(d, sr) {
+  const n = d.length;
+  const add = (t, f0, amp) => {
+    const s0 = Math.floor(t * sr), len = Math.floor(0.12 * sr), tau = rand(0.018, 0.04) * sr;
+    let ph = 0;
+    for (let i = 0; i < len; i++) {
+      ph += (2 * Math.PI * f0 * (1 + 0.6 * (1 - Math.exp(-i / (0.008 * sr))))) / sr;
+      d[(s0 + i) % n] += amp * Math.sin(ph) * Math.exp(-i / tau);
+    }
+    for (let i = 0; i < Math.floor(0.002 * sr); i++) d[(s0 + i) % n] += amp * 0.5 * (Math.random() * 2 - 1) * (1 - i / (0.002 * sr));
+  };
+  for (let t = rand(0.3, 1.5); t < n / sr; t += rand(0.7, 3.5)) {
+    const f0 = rand(900, 2600), amp = rand(0.3, 1);
+    add(t, f0, amp);
+    const e1 = rand(0.18, 0.4);
+    add(t + e1, f0 * rand(0.95, 1.05), amp * 0.4);
+    add(t + e1 + rand(0.18, 0.4), f0 * rand(0.95, 1.05), amp * 0.15);
+  }
+}
 // Steady noise comes in three colours: brown is deep, pink is even, white is bright. The Colour slider blends them.
 let noiseGains = null;
 // (each colour is scaled so that all three are about as loud as the wind at the same slider)
@@ -275,7 +296,7 @@ const DRONE = [
     } },
   { id: "c-crackle", name: "Fire crackle", init: 55, drift: 0.4,
     build(env, L) {
-      const c = env.c, len = 60;   // a long loop, so that the loudest pop does not come back on a clock
+      const c = env.c, len = 120;   // a long loop, so that the loudest pop does not come back on a clock
       const s = c.createBufferSource(); s.buffer = makeBuffer(c, "crackle", len, (d) => crackle(d, c.sampleRate)); s.loop = true;
       s.start(0, loopOffset(env, len));
       const hp = filter(c, "highpass", 500);
@@ -322,6 +343,14 @@ const DRONE = [
         return g;
       });
       if (!env.render) noiseGains = gains;
+    } },
+  { id: "c-drip", name: "Dripping", init: 0, drift: 0.3,
+    build(env, L) {
+      const c = env.c, len = 60;
+      const s = c.createBufferSource(); s.buffer = makeBuffer(c, "drips", len, (d) => drips(d, c.sampleRate)); s.loop = true;
+      s.start(0, loopOffset(env, len));
+      const hp = filter(c, "highpass", 300), g = c.createGain(); g.gain.value = 0.85;
+      s.connect(hp); hp.connect(g); g.connect(L.input);
     } },
   { id: "c-music", name: "Harp tunes (from Glory)", init: 55, drift: 0,
     extra: `<div class="row"><label for="m-tune">Tune</label><select id="m-tune" style="flex:1"></select></div>
@@ -400,11 +429,36 @@ function bell(c, dest, t0, rnd) { // one soft, distant bell
   });
 }
 
+function brownNoise(c, seconds, rnd) {
+  const b = c.createBuffer(1, Math.round(c.sampleRate * seconds), c.sampleRate);
+  fillNoise(b.getChannelData(0), true, rnd);
+  return b;
+}
+// Distant thunder: low noise that swells and falls in several rolls over seven to eleven seconds, and grows duller as it goes.
+function thunder(c, dest, t0, rnd) {
+  const dur = 7 + rnd() * 4, t = t0 + 0.05;
+  const s = c.createBufferSource(); s.buffer = brownNoise(c, dur + 0.5, rnd);
+  const lp = filter(c, "lowpass", 420, 0.7);
+  lp.frequency.setValueAtTime(420, t); lp.frequency.exponentialRampToValueAtTime(70, t + dur);
+  const e = c.createGain();
+  e.gain.setValueAtTime(0, t);
+  e.gain.linearRampToValueAtTime(0.5 + rnd() * 0.4, t + 0.5 + rnd() * 0.8);   // the first, loudest roll
+  const rolls = 3 + Math.floor(rnd() * 4);
+  for (let k = 1; k <= rolls; k++) {
+    const at = t + (k / (rolls + 1)) * dur * (0.8 + rnd() * 0.2);
+    e.gain.linearRampToValueAtTime((0.1 + rnd() * 0.5) * (1 - k / (rolls + 2)), at);
+  }
+  e.gain.linearRampToValueAtTime(0, t + dur);
+  const boost = c.createGain(); boost.gain.value = 4.5;   // low noise is quiet to the ear and to the meter; this lifts it above the fire
+  s.connect(lp); lp.connect(e); e.connect(boost); boost.connect(dest); s.start(t); s.stop(t + dur + 0.1);
+}
+
 const EVENTS = [
   { id: "e-snap", name: "Ember snap", init: 45, often: 45, synth: emberSnap },
   { id: "e-log", name: "A log settles", init: 50, often: 20, synth: logSettles },
   { id: "e-owl", name: "Owl, far off", init: 40, often: 12, synth: owl },
   { id: "e-bell", name: "Distant bell", init: 35, often: 8, synth: bell },
+  { id: "e-thunder", name: "Distant thunder", init: 40, often: 6, synth: thunder },
 ];
 
 // "How often" slider (0 to 100) to the average wait in seconds: never at 0, 5 minutes at 1, 10 seconds at 100.
@@ -511,7 +565,7 @@ $("start").addEventListener("click", async () => {
 // started at the right place), the slow drift, the wandering filters, and the time and look of every event.
 // The music cannot be cut into chunks, because a tune's notes ring on. It is rendered in groups of whole
 // tunes, each in its own offline context. Only the groups near the chunk being made are kept in memory.
-const PRE = 14;   // seconds; longer than any sound that comes now and then
+const PRE = 16;   // seconds; longer than any sound that comes now and then (the longest, thunder, takes 11)
 async function prepareRender({ minutes, sr, ch, seam, msg }) {
   useBufferCache(true);
   try {

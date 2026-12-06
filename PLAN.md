@@ -10,7 +10,7 @@ Three pages make calm background sound in the browser, each with sliders, a Star
 |---|---|---|
 | `number-station.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
 | `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 generated in the browser) |
-| `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, a brook, surf, crickets, steady noise (brown to white), harp tunes from Glory, and 4 sounds now and then |
+| `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, a brook, surf, crickets, dripping, steady noise (brown to white), harp tunes from Glory, and 5 sounds now and then (including thunder) |
 
 All three are on GitHub Pages. The user has listened to the live pages and found them good; nobody has yet listened to a rendered file of the two new pages, or tried them on a phone.
 
@@ -19,7 +19,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - `index.html`: a landing page that links the three pages.
 - `number-station.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
 - `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 generated in the browser), speaker-tone filter. Start/Stop button, Render panel.
-- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, brook, surf, crickets, steady noise with a colour slider, Glory harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 4 events (ember snap, log settles, owl, bell), all generated in the browser. Start/Stop button, Render panel.
+- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, brook, surf, crickets, dripping, steady noise with a colour slider, Glory harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 5 events (ember snap, log settles, owl, bell, thunder), all generated in the browser. Start/Stop button, Render panel.
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
@@ -87,11 +87,15 @@ What it needs:
 
 ## New sounds
 
-**Done on the camp page** (generated in the browser, so they render): a brook (noise that flutters, with small rising bubbles), surf (waves that build and fall, wrapping round the loop), crickets (four insects, each with its own pitch and speed), and steady noise (brown, pink or white, blended by a Colour slider). Each was scaled to about the loudness of the wind at the same slider. Measured alone at slider 40, rms 290 to 430.
+**Done on the camp page** (generated in the browser, so they render): a brook (noise that flutters, with small rising bubbles), surf (waves that build and fall, wrapping round the loop), crickets (four insects, each with its own pitch and speed), and steady noise (brown, pink or white, blended by a Colour slider). Each was scaled to about the loudness of the wind at the same slider (rms 290 to 430 alone at slider 40).
+
+**Chosen next and done:** dripping (a layer: single drops at uneven intervals, each a short tone that rises in pitch, with two echoes; a 60 second loop) and distant thunder (a rare sound now and then: low noise that swells and falls in several rolls over 7 to 11 seconds and grows duller; peaks at about 5000 at volume 40, so that it rises above the fire). The render's lead-in is now 16 seconds, because thunder is the longest sound that comes now and then (11 s).
+
+The fire crackle loop is now 120 seconds with a lower cap on the loudest pop. At 24 and then 60 seconds its loudest pop returned on that clock, which the render analysis showed as a step recurring at the loop length.
 
 **Still to choose from** (the user picks one or two more):
 
-- **Water:** lapping waves, dripping, rain on a window, distant thunder.
+- **Water:** lapping waves, rain on a window.
 - **Night:** frogs, a loon, wind chimes, a tent flap, pine-needle hush, snow hush.
 - **Room and machine:** fluorescent light buzz, a CRT degauss thump, a ticking clock, a UPS beep, a dial tone, a fax screech, an air conditioner cycling, a power supply's coil whine, hard drive spin-up.
 - **Radio:** a heterodyne whistle between stations, a teletype, a carrier tone that fades in and out, Morse at other speeds, reversed speech.
