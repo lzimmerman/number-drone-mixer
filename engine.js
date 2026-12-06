@@ -29,7 +29,7 @@ function createMixer(cfg) {
   const live = { master: null, bus: null, graph: null };
   const drift = []; // {gain, range}, for the live page
   Object.defineProperties(mx, {
-    ctx: { get: () => ctx }, started: { get: () => started },
+    drifting: { get: () => drift.length }, ctx: { get: () => ctx }, started: { get: () => started },
     master: { get: () => live.master }, bus: { get: () => live.bus }, graph: { get: () => live.graph },
   });
 

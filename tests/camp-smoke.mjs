@@ -15,28 +15,28 @@ const peak = (ms) => page.evaluate(async (ms) => {
   const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
   let p = 0;
   for (let i = 0; i < ms / 100; i++) { await new Promise((r) => setTimeout(r, 100)); const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); p = Math.max(p, ...d.map(Math.abs)); }
-  master.disconnect(an);
+  mx.master.disconnect(an);
   return +p.toFixed(3);
 }, ms);
 const r = { state: await page.evaluate(() => mx.ctx.state) };
 r.all = await page.evaluate(async () => {
   const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
-  for (const ev of EVENTS) playEvent(ev);
+  for (const ev of EVENTS) mx.playEvent(ev);
   let p = 0;
   for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 250)); const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); p = Math.max(p, ...d.map(Math.abs)); }
-  master.disconnect(an);
+  mx.master.disconnect(an);
   return +p.toFixed(3);
 });
 // the music alone: every other layer to zero
 await page.evaluate(() => {
-  for (const id of ["c-wind", "c-leaves", "c-rumble", "c-crackle", "c-rain"]) { layerNodes[id].level.gain.value = 0; }
+  for (const id of ["c-wind", "c-leaves", "c-rumble", "c-crackle", "c-rain"]) { mx.layerNodes[id].level.gain.value = 0; }
 });
 r.musicAlone = await peak(6000);
 // no event may fire during the silence check
 await page.evaluate(() => document.querySelectorAll("input[type=range]").forEach((e) => { if (e.id.endsWith("-f")) { e.value = 0; e.dispatchEvent(new Event("input", { bubbles: true })); } }));
-await page.evaluate(() => { layerNodes["c-music"].level.gain.value = 0; });
+await page.evaluate(() => { mx.layerNodes["c-music"].level.gain.value = 0; });
 r.silent = await peak(1500);
-await page.evaluate(() => { layerNodes["c-music"].level.gain.value = 1; });
+await page.evaluate(() => { mx.layerNodes["c-music"].level.gain.value = 1; });
 // toggle: stop, start, stop, start
 const states = [];
 for (let i = 0; i < 4; i++) {

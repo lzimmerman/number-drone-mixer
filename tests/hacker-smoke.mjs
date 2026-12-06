@@ -14,7 +14,7 @@ const r = await page.evaluate(async () => {
   const out = { clips: Object.keys(buffers).length, expected: Object.keys(SAMPLES).length, state: mx.ctx.state };
   // measure the output of the master gain while every event plays
   const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
-  for (const ev of EVENTS) playEvent(ev);
+  for (const ev of EVENTS) mx.playEvent(ev);
   const peaks = [];
   for (let i = 0; i < 8; i++) {
     await new Promise((r) => setTimeout(r, 250));
@@ -25,14 +25,14 @@ const r = await page.evaluate(async () => {
   return out;
 });
 // stop, start, stop, start: the state must follow, and nothing may be built twice
-const before = await page.evaluate(() => ({ layers: Object.keys(layerNodes).length, drift: drift.length }));
+const before = await page.evaluate(() => ({ layers: Object.keys(mx.layerNodes).length, drift: mx.drifting }));
 const states = [];
 for (let i = 0; i < 4; i++) {
   await page.click("#start");
   await page.waitForFunction((want) => document.getElementById("start").textContent === want, i % 2 === 0 ? "Start sound" : "Stop sound", { timeout: 5000 });
   states.push(await page.evaluate(() => ({ ctx: mx.ctx.state, started: mx.started, now: !document.getElementById("e-modem-now").disabled })));
 }
-const after = await page.evaluate(() => ({ layers: Object.keys(layerNodes).length, drift: drift.length }));
+const after = await page.evaluate(() => ({ layers: Object.keys(mx.layerNodes).length, drift: mx.drifting }));
 const toggleOk = states.every((s, i) => (i % 2 === 0 ? s.ctx === "suspended" && !s.started && !s.now : s.ctx === "running" && s.started && s.now))
   && before.layers === after.layers && before.drift === after.drift;
 r.toggle = toggleOk ? "ok" : { states, before, after };
