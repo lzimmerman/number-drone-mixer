@@ -21,7 +21,7 @@ const peak = (ms) => page.evaluate(async (ms) => {
 const r = { state: await page.evaluate(() => mx.ctx.state) };
 r.all = await page.evaluate(async () => {
   const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
-  for (const ev of EVENTS) mx.playEvent(ev);
+  for (const ev of S.events) mx.playEvent(ev);
   let p = 0;
   for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 250)); const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); p = Math.max(p, ...d.map(Math.abs)); }
   mx.master.disconnect(an);
