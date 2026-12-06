@@ -50,6 +50,9 @@
   .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
   a { color: var(--blue); }
+  details.grp { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; margin: 12px 0; }
+  details.grp > summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; color: var(--blue); letter-spacing: 0.04em; text-transform: uppercase; padding: 10px 0; }
+  details.grp .count { font-weight: 400; font-size: 0.9rem; color: var(--dim); text-transform: none; letter-spacing: 0; margin-left: 8px; }
   h3 { color: var(--blue); font-size: 1.1rem; margin: 22px 0 4px; letter-spacing: 0.04em; text-transform: uppercase; }
 </style>
 <link rel="stylesheet" href="layout.css">
@@ -76,16 +79,10 @@
     <output id="sleep-left" style="min-width:9ch"></output></div>
   <p class="note">The sound fades out over the last 30 seconds and then stops. The timer counts while the sound plays.</p>
 
-  <h2>Group volume</h2>
-  <p class="note">Each slider scales every sound in its group, both the always-on layers and the sounds that come now and then. Use it to turn a whole group up or down while keeping the balance inside it.</p>
+  <h2>Sounds</h2>
+  <p class="note">Open a group to see its sounds. The group volume at the top of each group scales every sound in it, both the always-on sounds and those that come now and then, and keeps the balance inside the group. For a sound that comes now and then, a how-often slider at the left end means it never plays, and the Play now button lets you hear it at once.</p>
+  <div class="top" id="groups-bar"><button id="groups-open" class="small">Open all</button><button id="groups-close" class="small">Close all</button></div>
   <div id="groups"></div>
-
-  <h2>Always on</h2>
-  <div id="drone"></div>
-
-  <h2>Now and then</h2>
-  <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
-  <div id="events"></div>
 
   <h2>Saved mixes</h2>
   <div id="mixes"></div>
@@ -113,7 +110,7 @@ const clips = {};   // one store of decoded clips for both sets of sounds (their
 const C = createCampSounds(store, clips), H = createHackerSounds(store, clips), N = createStationSounds(store), M = createMixerSounds(store);
 
 // Every sound at zero to begin with, in groups.
-const ORDER = ["Air and water", "Fire", "Night", "Room and machine", "Radio", "Signals", "Computers", "Music"];
+const ORDER = ["Fire", "Air and water", "Night", "Music", "Computers", "Room and machine", "Radio", "Signals"];   // the camp first, then the machines
 const byGroup = (a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group);   // the sort keeps the order inside a group
 const quiet = (list) => list.map((s) => ({ ...s, init: 0 })).sort(byGroup);
 const layers = quiet(C.layers.concat(H.layers, N.layers, M.layers)), events = quiet(C.events.concat(H.events, N.events, M.events));

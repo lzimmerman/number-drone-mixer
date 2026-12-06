@@ -141,23 +141,33 @@ function createMixer(cfg) {
   }
 
   // ---------- build the page ----------
-  function layerBox(parent, html) { const d = document.createElement("div"); d.className = "layer"; d.innerHTML = html; $(parent).appendChild(d); }
-  let lastGroup = null;   // with groups, a heading comes before the first sound of each
-  const heading = (parent, g) => { if (cfg.groups && g.group && g.group !== lastGroup) { const h = document.createElement("h3"); h.textContent = g.group; $(parent).appendChild(h); } lastGroup = g.group; };
-  layers.forEach((g) => { heading("drone", g); layerBox("drone", `<div class="head"><span class="name">${g.name}</span></div>
+  // With groups, each group is a collapsible box: its slider first, then its always-on sounds, then those that come now and then.
+  const boxes = {};
+  if (cfg.groups) {
+    groupNames.forEach((name) => {
+      const d = document.createElement("details"); d.className = "grp";
+      const n = layers.concat(events).filter((s) => s.group === name).length;
+      d.innerHTML = `<summary>${name} <span class="count">${n} sound${n === 1 ? "" : "s"}</span></summary>
+        <div class="row"><label for="${groupId(name)}">Group volume</label><input type="range" id="${groupId(name)}" min="0" max="100" value="100"><output id="${groupId(name)}-o"></output></div>
+        <div class="always"></div><div class="often"></div>`;
+      $("groups").appendChild(d);
+      boxes[name] = { always: d.querySelector(".always"), often: d.querySelector(".often") };
+    });
+    if ($("groups-open")) {
+      const all = (open) => document.querySelectorAll("#groups details").forEach((d) => { d.open = open; });
+      $("groups-open").addEventListener("click", () => all(true));
+      $("groups-close").addEventListener("click", () => all(false));
+    }
+  }
+  const place = (kind, s) => (cfg.groups ? boxes[s.group][kind] : $(kind === "always" ? "drone" : "events"));
+  const layerBox = (parent, html) => { const d = document.createElement("div"); d.className = "layer"; d.innerHTML = html; parent.appendChild(d); };
+  layers.forEach((g) => { layerBox(place("always", g), `<div class="head"><span class="name">${g.name}</span></div>
     <div class="row"><label for="${g.id}">Volume</label><input type="range" id="${g.id}" min="0" max="100" value="${g.init}"><output id="${g.id}-o"></output></div>${g.extra || ""}`); });
-  lastGroup = null;
   events.forEach((ev) => {
-    heading("events", ev);
     const note = cfg.eventNote ? cfg.eventNote(ev) : "";
-    layerBox("events", `<div class="head"><span class="name">${ev.name}${note}</span><button class="small" id="${ev.id}-now" disabled>Play now</button></div>
+    layerBox(place("often", ev), `<div class="head"><span class="name">${ev.name}${note}</span><button class="small" id="${ev.id}-now" disabled>Play now</button></div>
     <div class="row"><label for="${ev.id}">Volume</label><input type="range" id="${ev.id}" min="0" max="100" value="${ev.init}"><output id="${ev.id}-o"></output></div>
     <div class="row"><label for="${ev.id}-f">How often</label><input type="range" id="${ev.id}-f" min="0" max="100" value="${ev.often}"><output id="${ev.id}-f-o"></output></div>`);
-  });
-  groupNames.forEach((name) => {
-    const d = document.createElement("div"); d.className = "row";
-    d.innerHTML = `<label for="${groupId(name)}">${name}</label><input type="range" id="${groupId(name)}" min="0" max="100" value="100"><output id="${groupId(name)}-o"></output>`;
-    $("groups").appendChild(d);
   });
   // The page binds its own extra controls after this call (the rest, after the layers exist).
   mx.bindControls = () => {
