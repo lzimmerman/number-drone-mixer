@@ -11,10 +11,10 @@ await page.goto(url);
 await page.click("#start");
 await page.waitForFunction(() => document.getElementById("start").textContent === "Stop sound", null, { timeout: 30000 });
 const r = await page.evaluate(async () => {
-  const out = { clips: Object.keys(buffers).length, expected: Object.keys(SAMPLES).length, state: mx.ctx.state };
+  const out = { clips: Object.keys(mx.clips).length, expected: Object.keys(window.SAMPLES).length, state: mx.ctx.state };
   // measure the output of the master gain while every event plays
   const an = mx.ctx.createAnalyser(); an.fftSize = 2048; mx.master.connect(an);
-  for (const ev of EVENTS) mx.playEvent(ev);
+  for (const ev of S.events) mx.playEvent(ev);
   const peaks = [];
   for (let i = 0; i < 8; i++) {
     await new Promise((r) => setTimeout(r, 250));
