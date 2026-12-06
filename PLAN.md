@@ -87,7 +87,7 @@ What it needs:
 
 ## New sounds
 
-**Done on the camp page** (generated in the browser, so they render): a brook (noise that flutters, with small rising bubbles), surf (waves that build and fall, wrapping round the loop), crickets (four insects, each with its own pitch and speed), and steady noise (brown, pink or white, blended by a Colour slider). Each was scaled to about the loudness of the wind at the same slider (rms 290 to 430 alone at slider 40).
+**Done on the camp page** (generated in the browser, so they render): a brook (noise that flutters, with small rising bubbles), surf (waves that build and fall, wrapping round the loop), crickets (four insects, each with its own pitch and speed), and steady noise (brown, pink or white, blended by a Colour slider). Each was scaled to about the loudness of the wind at the same slider (rms 290 to 430 alone at slider 40). After listening, the user finds surf and steady noise good, crickets acceptable if soft (the gain is now 0.9, down from 1.6), and the brook and dripping in need of recordings.
 
 **Chosen next and done:** dripping (a layer: single drops at uneven intervals, each a short tone that rises in pitch, with two echoes; a 60 second loop) and distant thunder (a rare sound now and then: low noise that swells and falls in several rolls over 7 to 11 seconds and grows duller; peaks at about 5000 at volume 40, so that it rises above the fire). The render's lead-in is now 16 seconds, because thunder is the longest sound that comes now and then (11 s).
 
@@ -108,6 +108,7 @@ Generated sounds are rendered easily and never repeat, but some sounds may be be
 
 - **Fire crackle:** the generated crackle is already pretty good (the user's verdict), so this is only a candidate, to compare against.
 - **Owl, and other birds or animals:** the synthesized owl is simple.
+- **Brook and dripping (the user's verdict after listening):** the generated versions do not work. Keep each only if a recording replaces it. The generated ones stay until then.
 - **Distant bell** and **wind chimes:** real metal has a richer decay.
 - **Frogs and loons:** hard to generate well.
 - **Rain on a window, and thunder.**

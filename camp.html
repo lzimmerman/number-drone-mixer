@@ -328,7 +328,7 @@ const DRONE = [
       const c = env.c, len = 60;
       const s = c.createBufferSource(); s.buffer = makeBuffer(c, "crickets", len, (d) => crickets(d, c.sampleRate)); s.loop = true;
       s.start(0, loopOffset(env, len));
-      const hp = filter(c, "highpass", 2500), g = c.createGain(); g.gain.value = 1.6;
+      const hp = filter(c, "highpass", 2500), g = c.createGain(); g.gain.value = 0.9;
       s.connect(hp); hp.connect(g); g.connect(L.input);
     } },
   { id: "c-noise", name: "Steady noise", init: 0, drift: 0,
