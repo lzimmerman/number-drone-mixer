@@ -41,6 +41,10 @@
   .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
   a { color: var(--blue); }
+  input[type=text] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0;
+  }
   progress { width: 100%; height: 20px; accent-color: var(--gold); margin-top: 10px; }
 </style>
 </head>
@@ -67,6 +71,9 @@
   <h2>Now and then</h2>
   <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
   <div id="events"></div>
+
+  <h2>Saved mixes</h2>
+  <div id="mixes"></div>
 
   <h2>Render a sound file</h2>
   <div id="render"></div>
@@ -432,6 +439,8 @@ async function prepareRender({ minutes, sr, ch, seam, msg }) {
     };
   } catch (e) { useBufferCache(false); throw e; }
 }
+mountMixes($("mixes"), { store, page: "hacker", fileName: "hacker-den-mixes.json",
+  sliders: ["master", "tone"].concat(DRONE.map((g) => g.id), EVENTS.flatMap((ev) => [ev.id, ev.id + "-f"])), selects: ["hum-hz"] });
 mountRender($("render"), { store, fileBase: "hacker-den", prepare: prepareRender });
 </script>
 </body>

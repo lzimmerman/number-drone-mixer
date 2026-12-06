@@ -225,3 +225,106 @@ function mountRender(box, options) {
     }
   });
 }
+
+// ---------- saved mixes ----------
+// Puts the Saved mixes panel into box: save, load and delete mixes in the browser's local storage, and export
+// them all to a file or import them from one. The file format is the one index.html writes, with the name of
+// the page added, so that a file from one page is not loaded into another.
+// options: store, page (a short name), fileName, sliders / selects / checks (lists of element ids).
+function mountMixes(box, options) {
+  const { store, page, fileName } = options;
+  const sliders = options.sliders || [], selects = options.selects || [], checks = options.checks || [];
+  box.innerHTML = `<div class="layer">
+    <div class="row"><label for="p-list">Load a mix</label><select id="p-list" style="flex:1"></select><button id="p-delete">Delete</button></div>
+    <div class="row"><label for="p-name">Save as</label><input type="text" id="p-name" maxlength="40" placeholder="Name for this mix" style="flex:1"><button id="p-save">Save</button></div>
+    <div class="row"><label>Move to a file</label><button id="p-export">Export all</button><button id="p-import">Import</button><input type="file" id="p-import-in" accept=".json,application/json" style="display:none"></div>
+    <p class="note" id="p-msg" style="margin-bottom:0" role="status">A saved mix remembers every slider and choice on this page. Exporting writes every mix to one file, and importing adds the mixes from such a file.</p>
+  </div>`;
+  const say = (text) => { $("p-msg").textContent = text; };
+  const load = () => { try { const m = JSON.parse(store.get("presets", "{}")); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } };
+  const keep = (m) => store.set("presets", JSON.stringify(m));
+
+  const current = () => {
+    const values = {}, flags = {};
+    sliders.concat(selects).forEach((id) => { values[id] = $(id).value; });
+    checks.forEach((id) => { flags[id] = $(id).checked; });
+    return { values, checks: flags };
+  };
+  const clean = (m) => { // only the known ids and plain values: the file may come from anywhere
+    if (!m || typeof m !== "object") return null;
+    const out = { values: {}, checks: {} };
+    sliders.forEach((id) => {
+      const v = Number(m.values && m.values[id]);
+      if (m.values && m.values[id] !== "" && Number.isFinite(v)) out.values[id] = Math.min(Number($(id).max), Math.max(Number($(id).min), v));
+    });
+    selects.forEach((id) => {
+      const v = m.values && m.values[id];
+      if (typeof v === "string" && Array.from($(id).options).some((o) => o.value === v)) out.values[id] = v;
+    });
+    checks.forEach((id) => { if (m.checks && typeof m.checks[id] === "boolean") out.checks[id] = m.checks[id]; });
+    return out;
+  };
+  const apply = (m) => {
+    for (const id in m.values) {
+      $(id).value = m.values[id];
+      $(id).dispatchEvent(new Event(selects.includes(id) ? "change" : "input", { bubbles: true }));
+    }
+    for (const id in m.checks) { $(id).checked = m.checks[id]; $(id).dispatchEvent(new Event("change", { bubbles: true })); }
+  };
+  const refresh = (selected) => {
+    const mixes = load(), sel = $("p-list");
+    sel.innerHTML = "";
+    const first = document.createElement("option");
+    first.value = ""; first.textContent = Object.keys(mixes).length ? "Choose a saved mix" : "No saved mixes yet";
+    sel.appendChild(first);
+    Object.keys(mixes).sort().forEach((name) => { const o = document.createElement("option"); o.value = name; o.textContent = name; sel.appendChild(o); });
+    if (selected && mixes[selected]) sel.value = selected;
+  };
+  refresh();
+
+  $("p-save").addEventListener("click", () => {
+    const name = $("p-name").value.trim().slice(0, 40);
+    if (!name) { say("Type a name first."); return; }
+    const mixes = load(), replacing = name in mixes;
+    mixes[name] = current(); keep(mixes); refresh(name);
+    say((replacing ? "Replaced the mix " : "Saved the mix ") + name + ".");
+  });
+  $("p-list").addEventListener("change", () => {
+    const name = $("p-list").value; if (!name) return;
+    const m = clean(load()[name]); if (!m) return;
+    apply(m); $("p-name").value = name; say("Loaded " + name + ".");
+  });
+  $("p-delete").addEventListener("click", () => {
+    const name = $("p-list").value;
+    if (!name) { say("Choose a mix to delete first."); return; }
+    if (!confirm("Delete the mix " + name + "?")) return;
+    const mixes = load(); delete mixes[name]; keep(mixes); refresh();
+    say("Deleted " + name + ".");
+  });
+  $("p-export").addEventListener("click", () => {
+    const mixes = load();
+    mixes["(current settings)"] = current();
+    const blob = new Blob([JSON.stringify({ drone_mixer: 1, page, mixes }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    say("Saved all mixes to " + fileName + " in your Downloads folder.");
+  });
+  $("p-import").addEventListener("click", () => $("p-import-in").click());
+  $("p-import-in").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || data.drone_mixer !== 1 || typeof data.mixes !== "object") throw new Error("not a mix file");
+      if (data.page !== page) { say(data.page ? `That file is from the ${data.page} page, not this one.` : "That file is from the number station page, not this one."); return; }
+      const mixes = load(); let n = 0;
+      Object.keys(data.mixes).slice(0, 200).forEach((name) => {
+        const m = clean(data.mixes[name]);
+        if (m && name.trim()) { mixes[name.trim().slice(0, 40)] = m; n++; }
+      });
+      keep(mixes); refresh();
+      say(`Imported ${n} mix${n === 1 ? "" : "es"} from ${f.name}.`);
+    } catch (err) { say("That file is not a Drone Mixer file."); }
+  });
+}

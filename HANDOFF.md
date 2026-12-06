@@ -2,23 +2,23 @@
 
 ## Pick up here
 
-Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`. The last two have a Stop button and a Render button, and everything is committed (not pushed). Nobody has listened to the new work. Next steps:
+Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`. The last two have a Stop button, a Render button and saved mixes (save, load, delete, export, import). Everything is pushed except the saved-mixes commit, and the user's first listen of the new pages was good. The test on GitHub Pages (phone, locked screen, Safari render) is still to do. Next steps:
 
 1. Listen to `camp.html` (I have not heard the fire crackle or the wind; the numbers pass, but how real the fire sounds is your judgment): the fire crackle, the wind, the balance of the layers, the harp level. If the crackle sounds thin, cut 3 to 5 CC0 fire recordings from Freesound (the API key is in `~/.zshrc`; follow `tools/build-samples.py` and `samples/SOURCES.md`) and add them as a clip layer.
 2. Listen to `hacker.html` (its 25 clips were chosen by title; delete weak ones from `samples/` and run `python3 tools/build-samples.py`) and to one rendered file of each page, including a seam.
 3. Run the pre-push check from the top-level CLAUDE.md, then push (GitHub Pages serves the folder).
-4. Optional: give `index.html` the shared `common.js` render code, and give both new pages saved mixes.
+4. Optional: give `index.html` the shared `common.js` render and mix code (it still has its own copies).
 
 ## What exists
 
 - `index.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
 - `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 made by the page), speaker-tone filter. Start/Stop button, Render panel.
 - `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, rain, Glory harp tunes with tune/season/night controls), 4 events (ember snap, log settles, owl, bell), all made by the page. Start/Stop button, Render panel.
-- `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer and `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel).
+- `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
 - `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
 - `to-phone.sh`: WAV to m4a or mp3.
-- `tests/`: `run.sh` (index.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
+- `tests/`: `run.sh` (index.html render seams from audio files), `hacker-smoke.mjs`, `camp-smoke.mjs`, `mixes-test.mjs`, `render-page.mjs` (renders a WAV from hacker or camp, then `analyze.py` checks it).
 
 ## How the render of the new pages works
 
@@ -31,6 +31,8 @@ Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`.
 - Buttons: `Start sound` builds everything on the first click, then toggles `ctx.suspend()` / `ctx.resume()`. The event and drift timers check `started`.
 
 ## Tests so far
+
+- `mixes-test.mjs`: both new pages pass save, load, export, delete, import, wrong-page and junk files rejected, and persistence after a reload, with no console errors. Not tested: loading a mix while the sound is on (the sliders send their usual input event, so the sound should follow).
 
 - `hacker-smoke.mjs`: 25 of 25 clips decode, start/stop/start/stop works with nothing built twice, no console errors.
 - `camp-smoke.mjs`: all events play (peak 0.10), the music alone peaks at 0.06 at its default, silence when its level is 0, the toggle works, no console errors.
@@ -50,3 +52,10 @@ Three pages exist: `index.html` (number station), `hacker.html` and `camp.html`.
 
 - Camp: fire recordings (see step 1), crickets, a brook, a sleep timer that fades the sound out.
 - A radio-style voice made with the Mac `say` command; a myNoise-style band mixer; a seeded random generator so a render can be repeated.
+
+## Notes from user
+
+- Let's create a master mixer, with all current generated sounds and their settings, grouped by type of sound or theme, as appropriate. (settings include drift, muffle, etc.)
+- Let's ensure in the meantime that all mixer pages have import/export.
+- Let's brainstorm new generated sounds that could be added. 
+- Let's create a PLAN.md document for a summary (brief) of where the system stands, and next / future steps. This will free HANDOFF to be a short handoff doc only.

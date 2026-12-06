@@ -58,8 +58,8 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 - **The clips** are in `samples/`, cut from public-domain and CC0 files on Wikimedia Commons (see `samples/SOURCES.md`). `tools/build-samples.py` packs them into `samples.js`, which the page loads, so the page still works without a server. Run the script again after you add or delete a clip.
 - **Stop and start:** the **Start sound** button turns into **Stop sound**. Stopping pauses everything, including clips that are playing, and the Play now buttons are disabled until you start again.
 - **Render:** the **Render a sound file** panel at the end of the page writes the mix to a WAV file, as `index.html` does (see below). It plans every random event for the whole file, so a clip that crosses a two-minute chunk boundary is the same clip on both sides. The render drops the 15.7 kHz whine in the 22.05 kHz format, which cannot hold it.
-- **Not yet in this page:** saved mixes. They live only in `index.html`.
-- **Tests:** `node tests/hacker-smoke.mjs` loads the page in headless Chrome, plays every event once, stops and starts the sound, and reports errors. `node tests/render-page.mjs hacker.html OUT.wav 5 busy` renders a file for `tests/analyze.py` to check.
+- **Saved mixes:** a **Saved mixes** panel works as in `index.html` (see below). A mix covers every slider and the mains choice, and **Export all** writes `hacker-den-mixes.json`.
+- **Tests:** `node tests/mixes-test.mjs` checks the saved mixes of both new pages (save, load, delete, export, import, a file from the wrong page, a reload). `node tests/hacker-smoke.mjs` loads the page in headless Chrome, plays every event once, stops and starts the sound, and reports errors. `node tests/render-page.mjs hacker.html OUT.wav 5 busy` renders a file for `tests/analyze.py` to check.
 
 ## Campfire Mixer
 
@@ -68,6 +68,7 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 - **The camp** always plays: gentle wind, wind in the leaves, fire rumble, fire crackle, soft rain (off at first), and the harp tunes. The page makes all of these itself. It uses no recorded clips.
 - **Harp tunes:** these are the camp tunes from the game Glory, made by the page with the Web Audio API and never recorded. The page picks a tune by the season and the time of day, never the same tune twice running, and each tune varies a little every time it plays, so the music does not repeat. The **Tune**, **Season** and **Night** controls take effect from the next tune. Choose one tune to hear it alone.
 - **Now and then:** an ember snap, a log settling, an owl far off, and a distant bell. Each has a volume slider, a how-often slider, and a Play now button.
+- **Saved mixes:** the **Saved mixes** panel works as in `index.html` (see below). A mix covers every slider, the tune, the season and the night box, and **Export all** writes `campfire-mixes.json`.
 - **Stop and render:** the Start button stops and starts the sound, and the **Render a sound file** panel writes a WAV file, as on the Hacker page. The music is rendered in groups of whole tunes, and it is silent for the first and last few seconds of a file, so that the file loops without a seam. A render takes about 5 seconds for each minute of the file, so a two-hour file takes about 10 minutes. Each render has its own performance of the tunes.
 - **Updating the music:** `glory-music.js` is made from Glory's `src/ui/music.js` by `python3 tools/build-glory-music.py`. The script stops with an error if Glory's code no longer matches what it expects. Run it again after the tunes change in Glory, then commit the new file, because GitHub Pages cannot reach the glory folder. The first lines of `glory-music.js` name the Glory commit it came from.
 - **Tests:** `node tests/camp-smoke.mjs` starts the page, plays every event, checks that the music alone is audible, and stops and starts the sound. `node tests/render-page.mjs camp.html OUT.wav 6 busy` renders a file for `tests/analyze.py`.
@@ -85,7 +86,7 @@ The **Saved mixes** panel stores named mixes.
 - **Delete:** choose a mix and press **Delete**.
 - **Export all** writes every mix, plus the current settings, to `drone-mixer-mixes.json` in your Downloads folder. **Import** reads such a file and adds its mixes to the list. Use these two buttons to back up your mixes or to move them to another computer.
 
-The page stores mixes in the browser's local storage, so clearing the site data erases them. Export them first if they matter to you.
+The page stores mixes in the browser's local storage, so clearing the site data erases them. Each page has its own list of mixes. An exported file names its page, and a page refuses a file from another page. Export them first if they matter to you.
 
 ## Render a sound file
 

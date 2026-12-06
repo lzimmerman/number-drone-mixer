@@ -29,6 +29,10 @@
     font: inherit; color: var(--text); background: var(--bg);
     border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0;
   }
+  input[type=text] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 2px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0;
+  }
   button, select {
     font: inherit; color: var(--text); background: var(--panel);
     border: 2px solid var(--line); border-radius: 8px; padding: 8px 16px; cursor: pointer;
@@ -69,6 +73,9 @@
   <h2>Now and then</h2>
   <p class="note">Each sound has a volume and a how-often slider. At the left end of how often, the sound never plays. The Play now buttons let you hear a sound at once.</p>
   <div id="events"></div>
+
+  <h2>Saved mixes</h2>
+  <div id="mixes"></div>
 
   <h2>Render a sound file</h2>
   <div id="render"></div>
@@ -483,6 +490,9 @@ async function prepareRender({ minutes, sr, ch, seam, msg }) {
     };
   } catch (e) { useBufferCache(false); throw e; }
 }
+mountMixes($("mixes"), { store, page: "camp", fileName: "campfire-mixes.json",
+  sliders: ["master"].concat(DRONE.map((g) => g.id), EVENTS.flatMap((ev) => [ev.id, ev.id + "-f"])),
+  selects: ["m-tune", "m-season"], checks: ["m-night"] });
 mountRender($("render"), { store, fileBase: "campfire", prepare: prepareRender });
 </script>
 </body>
