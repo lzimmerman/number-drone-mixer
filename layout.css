@@ -2,10 +2,17 @@
    Colours stay in each page. Without these rules the long lists and the fixed-width labels push the page wider
    than the screen, and the right-hand side runs off it. */
 html { -webkit-text-size-adjust: 100%; }
-select, input[type=text], input[type=number] { max-width: 100%; min-width: 0; }
+body { overflow-x: hidden; }   /* a last safeguard: nothing may make the page scroll sideways */
+.layer, .row, .top { min-width: 0; max-width: 100%; }
+main { min-width: 0; }
 input[type=range] { min-width: 0; }
+input[type=text], input[type=number] { max-width: 100%; min-width: 0; }
+/* A dropdown is as wide as its longest option unless told otherwise, and a phone's voice list has very long
+   names. A flex width of zero makes the row, not the options, decide how wide it is; the text is cut with "...". */
+select { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.row > select { flex: 1 1 0 !important; width: 0; min-width: 0 !important; }
 .row { flex-wrap: wrap; }
-.row > select, .row > input[type=text] { min-width: 0; }
+.row > input[type=text] { min-width: 0; }
 
 @media (max-width: 600px) {
   body { padding: 16px 12px 48px; }
@@ -16,7 +23,7 @@ input[type=range] { min-width: 0; }
   .row > label { flex: 0 0 100%; min-width: 0; }
   .row > input[type=range] { flex: 1 1 140px; }
   .row > output { flex: 0 0 auto; min-width: 5ch; }
-  .row > select, .row > input[type=text] { flex: 1 1 160px; width: auto; }
+  .row > input[type=text] { flex: 1 1 160px; width: auto; }
   .row > button { flex: 0 0 auto; }
   /* the Start button, the mono box and the master slider each take the width they need, then wrap */
   .top > .row { flex: 1 1 100% !important; min-width: 0 !important; }

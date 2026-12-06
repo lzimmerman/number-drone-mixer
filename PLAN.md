@@ -39,7 +39,7 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 ## Tests
 
-- `mobile-layout.mjs`: no page is wider than the screen at 320, 375 and 414 px. Before `layout.css`, every mixer page was 516 px wide at 375 px, so the right side ran off the screen: the long dropdowns (the voice list and the render format), the fixed-width labels and the value readouts caused it.
+- `mobile-layout.mjs`: no page is wider than the screen at 320, 375 and 414 px, with a very long option added to every dropdown (a phone's voice list has long names). Before `layout.css`, every mixer page was 516 px wide at 375 px, so the right side ran off the screen: the long dropdowns (the voice list and the render format), the fixed-width labels and the value readouts caused it. The first fix still let the dropdowns run off on the user's phone, which Chrome and WebKit emulation did not reproduce, so the dropdowns now have a flex width of zero (the row decides their width) and the body cannot scroll sideways.
 - `mixes-test.mjs`, `index-mixes.mjs`: all three pages pass save, load, export, delete, import, wrong-page and junk files rejected, and persistence after a reload, with no console errors. Not tested: loading a mix while the sound is on (the sliders send their usual input event, so the sound should follow).
 
 - `hacker-smoke.mjs`: 25 of 25 clips decode, start/stop/start/stop works with nothing built twice, no console errors.
