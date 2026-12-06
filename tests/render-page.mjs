@@ -12,6 +12,11 @@ const problems = [];
 page.on("pageerror", (e) => problems.push("PAGEERROR " + e.message));
 page.on("console", (m) => { if (["error", "warning"].includes(m.type())) problems.push(m.type() + ": " + m.text()); });
 await page.addInitScript(() => { window.showSaveFilePicker = undefined; });
+// SEED=1234 makes Math.random repeatable, so that two renders of the same page give the same file byte for byte.
+if (process.env.SEED) await page.addInitScript((seed) => {
+  let a = seed >>> 0;
+  Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}, Number(process.env.SEED));
 await page.goto(url);
 if (busy) await page.evaluate(() => document.querySelectorAll("input[type=range]").forEach((e) => {
   if (e.id.endsWith("-f")) { e.value = 80; e.dispatchEvent(new Event("input", { bubbles: true })); }
