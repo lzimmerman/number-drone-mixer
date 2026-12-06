@@ -7,7 +7,7 @@ Three recordings from Freesound, all under CC0 (no attribution is required; the 
 | Clip | Freesound sound (user) | Cut |
 |---|---|---|
 | brook | 231536 Creek 06 (loop) (VKProduktion) | whole file, 36 s |
-| drip | 337618 Dripping ceiling in an old limekiln (borralbi) | 10 to 58 s |
+| drip | 177958 Water Dripping in Cave.wav (Sclolex) | whole file, 90 s |
 | fire | 508110 fire ambience, flames, crackles, pops, burning (ahriik) | whole file, 27 s |
 
 Rebuild `camp-samples.js` after any change to the clips: `python3 tools/build-camp-samples.py`.

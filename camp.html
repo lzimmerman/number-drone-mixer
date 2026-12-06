@@ -347,7 +347,7 @@ const DRONE = [
       if (!env.render) noiseGains = gains;
     } },
   { id: "c-drip", name: "Dripping (recording)", init: 0, drift: 0.3,
-    build(env, L) { clipLoop(env, "drip", 2, 2).connect(L.input); } },
+    build(env, L) { clipLoop(env, "drip", 2, 1.4).connect(L.input); } },
   { id: "c-firerec", name: "Fire (recording)", init: 0, drift: 0.3,
     build(env, L) { clipLoop(env, "fire", 2, 1.8).connect(L.input); } },
   { id: "c-ac", name: "Air conditioner", init: 0, drift: 0.2,
