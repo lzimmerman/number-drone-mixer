@@ -50,9 +50,10 @@
   .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); vertical-align: middle; }
   a { color: var(--blue); }
-  details.grp { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; margin: 12px 0; }
-  details.grp > summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; color: var(--blue); letter-spacing: 0.04em; text-transform: uppercase; padding: 10px 0; }
-  details.grp .count { font-weight: 400; font-size: 0.9rem; color: var(--dim); text-transform: none; letter-spacing: 0; margin-left: 8px; }
+  .grp { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 12px; margin: 12px 0; }
+  .grp > summary, .grp > .grp-title { cursor: pointer; font-weight: 700; font-size: 1.1rem; color: var(--blue); letter-spacing: 0.04em; text-transform: uppercase; padding: 10px 0; }
+  .grp > .grp-title { cursor: default; }
+  .grp .count { font-weight: 400; font-size: 0.9rem; color: var(--dim); text-transform: none; letter-spacing: 0; margin-left: 8px; }
   h3 { color: var(--blue); font-size: 1.1rem; margin: 22px 0 4px; letter-spacing: 0.04em; text-transform: uppercase; }
 </style>
 <link rel="stylesheet" href="layout.css">
@@ -60,8 +61,10 @@
 <body>
 <main>
   <h1>Master Mixer</h1>
-  <p class="note">Every sound from the campfire, the hacker room and the number station, in groups. All volumes start at zero: raise the ones you want. Put a fire, an owl and a modem in one mix if you like. Everything runs in this browser tab. The number station's spoken voice is a set of short recordings, because the browser's own speech cannot be saved to a file. The page with the generated voice is still on its own page.</p>
+  <p class="note">This page has every sound in the project, sorted into groups. All volumes start at zero. Open a group and raise the sounds you want. You can mix any of them together; a fire, an owl and a modem, for example. Everything runs in this browser tab.</p>
 
+  <div class="grp">
+    <div class="grp-title">Main settings</div>
   <div class="top">
     <button id="start" class="primary">Start sound</button>
     <label><input type="checkbox" id="mono" checked> Play in mono</label>
@@ -78,6 +81,7 @@
     <select id="sleep"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select>
     <output id="sleep-left" style="min-width:9ch"></output></div>
   <p class="note">The sound fades out over the last 30 seconds and then stops. The timer counts while the sound plays.</p>
+  </div>
 
   <h2>Sounds</h2>
   <p class="note">Open a group to see its sounds. The group volume at the top of each group scales every sound in it, both the always-on sounds and those that come now and then, and keeps the balance inside the group. For a sound that comes now and then, a how-often slider at the left end means it never plays, and the Play now button lets you hear it at once.</p>
