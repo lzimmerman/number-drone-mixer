@@ -2,7 +2,7 @@
 
 Drone Mixer is a single web page that makes calm background sound in the style of a shortwave number station. It generates static, a low hum, a buzzer, a voice reading numbers, a short tune, and Morse beeps, and you set the level of each one with a slider. It needs no server, no installation, and no network connection. If you like, you can also add up to three audio files of your own, which the page plays in a loop alongside the generated sounds. It works in the same spirit as myNoise.
 
-Drone Mixer is now three pages, and `index.html` links them. This section and most of the others describe the number station, `number-station.html`. Two more pages in the same folder work the same way: `hacker.html` (a hacker room from the 80s and 90s) and `camp.html` (a campfire at night, with harp tunes from the game Glory). Their links are under **Use it**, and their sections are below.
+Drone Mixer is now three pages, and `index.html` links them. This section and most of the others describe the number station, `number-station.html`. Two more pages in the same folder work the same way: `hacker.html` (a hacker room from the 80s and 90s) and `camp.html` (a campfire at night, with harp tunes). Their links are under **Use it**, and their sections are below.
 
 Laura Zimmerman made this project with Claude Code.
 
@@ -64,16 +64,16 @@ The mix asks for the voice "Grandpa (English (United Kingdom))", which is a Mac 
 
 ## Campfire Mixer
 
-`camp.html` is a third page, with a quiet camp at night. Open it the same way as `number-station.html`. It uses `common.js` and `glory-music.js`, which must be in the same folder.
+`camp.html` is a third page, with a quiet camp at night. Open it the same way as `number-station.html`. It uses `common.js`, `harp-music.js` and `camp-samples.js`, which must be in the same folder.
 
-- **The camp** always plays: gentle wind, wind in the leaves, fire rumble, fire crackle, and the harp tunes. The page generates all of these in the browser, and it uses no recorded clips.
+- **The camp** always plays: gentle wind, wind in the leaves, fire rumble, fire crackle, and the harp tunes. The page generates all of these in the browser.
 - **Recordings:** the brook, the dripping and a second fire (Fire (recording)) are short CC0 recordings from Freesound, joined end to start so that they repeat without a break. The credits are in `camp-samples/SOURCES.md`. Everything else on the page is generated in the browser.
 - **Off at first:** soft rain, a brook, surf, crickets, dripping, the recorded fire, an air conditioner, and steady noise. Raise a slider to hear one. The **Colour** slider on steady noise blends three kinds of noise: brown is deep, like a distant waterfall; pink is even, like steady rain; white is bright, like a hiss. A render uses the colour you have set when you press Render.
-- **Harp tunes:** these are the camp tunes from the game Glory, generated in the browser with the Web Audio API and never recorded. The page picks a tune by the season and the time of day, never the same tune twice running, and each tune varies a little every time it plays, so the music does not repeat. The **Tune**, **Season** and **Night** controls take effect from the next tune. Choose one tune to hear it alone.
+- **Harp tunes:** these are generated in the browser with the Web Audio API and never recorded. The page picks a tune by the season and the time of day, never the same tune twice running, and each tune varies a little every time it plays, so the music does not repeat. The **Tune**, **Season** and **Night** controls take effect from the next tune. Choose one tune to hear it alone.
 - **Now and then:** an ember snap, a log settling, an owl far off, a distant bell, and distant thunder (rare, with a long, low roll). Each has a volume slider, a how-often slider, and a Play now button.
 - **Saved mixes:** the **Saved mixes** panel works as in `number-station.html` (see below). A mix covers every slider, the tune, the season and the night box, and **Export all** writes `campfire-mixes.json`.
 - **Stop and render:** the Start button stops and starts the sound, and the **Render a sound file** panel writes a WAV file, as on the Hacker page. The music is rendered in groups of whole tunes, and it is silent for the first and last few seconds of a file, so that the file loops without a seam. A render takes about 5 seconds for each minute of the file, so a two-hour file takes about 10 minutes. Each render has its own performance of the tunes.
-- **Updating the music:** `glory-music.js` is made from Glory's `src/ui/music.js` by `python3 tools/build-glory-music.py`. The script stops with an error if Glory's code no longer matches what it expects. Run it again after the tunes change in Glory, then commit the new file, because GitHub Pages cannot reach the glory folder. The first lines of `glory-music.js` name the Glory commit it came from.
+- **Updating the music:** `harp-music.js` is made from the author's music source by `python3 tools/build-harp-music.py`. The script stops with an error if the source no longer matches what it expects. Run it again after the tunes change, then commit the new file, because GitHub Pages cannot reach the source folder.
 - **Tests:** `node tests/camp-smoke.mjs` starts the page, plays every event, checks that the music alone is audible, and stops and starts the sound. `node tests/render-page.mjs camp.html OUT.wav 6 busy` renders a file for `tests/analyze.py`.
 
 ## Saved settings

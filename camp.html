@@ -56,7 +56,7 @@
 <body>
 <main>
   <h1>Campfire Mixer</h1>
-  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, dripping, an air conditioner, and now and then an owl, a distant bell, wind chimes, or thunder. The page makes most of these itself. The brook, the dripping and one of the fires are short recordings that repeat. It also plays the harp tunes from the game Glory, which it makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
+  <p class="note">A fire, a gentle wind, soft rain, a brook, surf, crickets, dripping, an air conditioner, and now and then an owl, a distant bell, wind chimes, or thunder. The page makes most of these itself. The brook, the dripping and one of the fires are short recordings that repeat. It also plays the harp tunes, which it makes itself and never plays the same way twice. Everything runs in this browser tab.</p>
 
   <div class="top">
     <button id="start" class="primary">Start sound</button>
@@ -83,7 +83,7 @@
   <p class="note">A render makes new music, so each file has its own performance of the tunes. The music is silent for the first and last seconds of a file, so that the file can repeat without a seam.</p>
 </main>
 
-<script src="glory-music.js"></script>
+<script src="harp-music.js"></script>
 <script src="camp-samples.js"></script>
 <script src="common.js"></script>
 <script>
@@ -358,7 +358,7 @@ const DRONE = [
       const lp = filter(c, "lowpass", 900), hp = filter(c, "highpass", 50), g = c.createGain(); g.gain.value = 1.3;
       s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(L.input);
     } },
-  { id: "c-music", name: "Harp tunes (from Glory)", init: 55, drift: 0,
+  { id: "c-music", name: "Harp tunes", init: 55, drift: 0,
     extra: `<div class="row"><label for="m-tune">Tune</label><select id="m-tune" style="flex:1"></select></div>
       <div class="row"><label for="m-season">Season</label><select id="m-season" style="flex:1"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></div>
       <div class="row"><label for="m-night">Time</label><label style="min-width:0; color:var(--text)"><input type="checkbox" id="m-night"> Night (the lullaby plays most often)</label></div>
@@ -372,7 +372,7 @@ const DRONE = [
         const s = env.c.createBufferSource(); s.buffer = b; s.connect(L.input); s.start();
         return;
       }
-      GloryMusic.live.start(env.c, L.input, musicOptions());
+      HarpMusic.live.start(env.c, L.input, musicOptions());
     } },
 ];
 const musicOptions = () => ({ tune: $("m-tune").value || null, season: $("m-season").value, night: $("m-night").checked });
@@ -530,13 +530,13 @@ EVENTS.forEach((ev) => {
 });
 
 // The tune list, and the music settings, which take effect at once while the sound is on.
-$("m-tune").innerHTML = `<option value="">Mixed (by season and time)</option>` + GloryMusic.tunes.map((n) => `<option value="${n}">${n}</option>`).join("");
+$("m-tune").innerHTML = `<option value="">Mixed (by season and time)</option>` + HarpMusic.tunes.map((n) => `<option value="${n}">${n}</option>`).join("");
 $("m-tune").value = store.get("m-tune", ""); if ($("m-tune").value !== store.get("m-tune", "")) $("m-tune").value = "";
 $("m-season").value = store.get("m-season", "autumn");
 $("m-night").checked = store.get("m-night", "1") === "1";
 ["m-tune", "m-season", "m-night"].forEach((id) => $(id).addEventListener("change", () => {
   store.set(id, id === "m-night" ? ($(id).checked ? "1" : "0") : $(id).value);
-  if (started) GloryMusic.live.set(musicOptions());
+  if (started) HarpMusic.live.set(musicOptions());
 }));
 
 bindSlider("c-noise-colour", (v) => {
@@ -620,7 +620,7 @@ async function prepareRender({ minutes, sr, ch, seam, msg }) {
         const seconds = Math.min(180, mLimit - musicEnd - 20);
         if (seconds <= 0) { musicDone = true; break; }
         msg(`Making the music (${Math.round(musicEnd / 60)} of ${minutes} minutes) …`);
-        const g = await GloryMusic.renderGroup(sr, seconds, { ...mopts, lastTune });
+        const g = await HarpMusic.renderGroup(sr, seconds, { ...mopts, lastTune });
         lastTune = g.lastTune;
         const s0 = Math.round(musicEnd * sr);
         for (let i = 0; i < g.left.length; i++) { // the last tune that fits is faded out at the limit

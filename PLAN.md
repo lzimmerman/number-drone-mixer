@@ -10,7 +10,7 @@ Three pages make calm background sound in the browser, each with sliders, a Star
 |---|---|---|
 | `number-station.html` | Number station | static, hum, buzzer, number voice, tune, Morse beeps, and up to three of your own audio files |
 | `hacker.html` | Hacker room, 80s and 90s | hum and fan, room tone, static, crackle, CRT whine, and 11 sounds now and then (9 recorded, 2 generated in the browser) |
-| `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, a brook, surf, crickets, dripping, steady noise (brown to white), harp tunes from Glory, and 5 sounds now and then (including thunder) |
+| `camp.html` | Campfire at night | wind, leaves, fire rumble and crackle, rain, a brook, surf, crickets, dripping, steady noise (brown to white), harp tunes, and 5 sounds now and then (including thunder) |
 
 All three are on GitHub Pages. The user has listened to the live pages and found them good; nobody has yet listened to a rendered file of the two new pages, or tried them on a phone.
 
@@ -19,9 +19,9 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - `index.html`: a landing page that links the three pages.
 - `number-station.html`: the number-station page, with its own copy of the render code (chunks, seam, WAV writer), saved mixes and your own tracks. Dark theme with gold accents.
 - `hacker.html`: an 80s/90s hacker room. Always-on layers (hum and fan, room tone, static, crackle, CRT whine), 11 event groups (9 recorded, 2 generated in the browser), speaker-tone filter. Start/Stop button, Render panel.
-- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, a recorded fire, rain, a recorded brook, surf, crickets, recorded dripping, an air conditioner, steady noise with a colour slider, Glory harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 6 events (ember snap, log settles, owl, bell, wind chimes, thunder). Everything is generated in the browser except the three recordings (`camp-samples/`, packed into `camp-samples.js` by `tools/build-camp-samples.py`; credits in `camp-samples/SOURCES.md`). Start/Stop button, Render panel.
+- `camp.html`: a campfire. Always-on layers (wind, leaves, fire rumble, fire crackle, a recorded fire, rain, a recorded brook, surf, crickets, recorded dripping, an air conditioner, steady noise with a colour slider, harp tunes with tune/season/night controls; rain, brook, surf, crickets and noise start at zero), 6 events (ember snap, log settles, owl, bell, wind chimes, thunder). Everything is generated in the browser except the three recordings (`camp-samples/`, packed into `camp-samples.js` by `tools/build-camp-samples.py`; credits in `camp-samples/SOURCES.md`). Start/Stop button, Render panel.
 - `common.js`: shared by the two new pages: helpers, noise and buffer cache, `Wander`, `sineBuffer`, the WAV writer, `mountRender` (the panel, the file picker, the chunk loop, the loop seam, cancel) and `mountMixes` (saved mixes: `presets` in each page's `localStorage`, `{drone_mixer: 1, page, mixes}` export, each mix `{values, checks}`; it covers the sliders, selects and checkboxes a page lists, and refuses a file from another page).
-- `glory-music.js`: made by `tools/build-glory-music.py` from `../glory/src/ui/music.js` (the commit is named in its first lines). The script fails if Glory's code no longer matches. Glory is not changed.
+- `harp-music.js`: made by `tools/build-harp-music.py` from the author's music source (`../glory/src/ui/music.js`). The script fails if that code no longer matches. The source is not changed.
 - `samples/`, `samples.js`, `tools/build-samples.py`: 25 CC0 or public-domain clips for the hacker page (sources in `samples/SOURCES.md`).
 - `layout.css`: phone layout rules shared by the three mixer pages (labels above controls, selects that shrink, rows that wrap). Colours stay in each page.
 - `to-phone.sh`: WAV to m4a or mp3.
@@ -32,9 +32,9 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 - A page gives `mountRender` a `prepare()` that plans the whole file and returns `renderChunk(aS, bS)`. Chunks are 120 s and start PRE seconds early (the lead-in is dropped). The first request is the seam: the sound just past the end of the file, blended into the start.
 - Each looped noise buffer is made once per render (`makeBuffer` cache) and started at `tp mod length`, so it has no step at a chunk edge. The slow drift, the static's tuning and the wandering filters are `Wander` plans. The hum and the whine are computed from the file time (`sineBuffer`), so their phase continues.
 - Events are planned once (time, clip, speed, pan, seed). Sounds generated in the browser take a seeded random generator, so a sound that falls in two chunks is the same in both.
-- Camp music: Glory's tunes ring on, so they cannot be cut into chunks. `GloryMusic.renderGroup` renders whole tunes (about 3 minutes) in their own offline context. `camp.html` holds only the groups near the current chunk in memory. Music starts after the seam length and stops (faded) before the last seam length, PRE and 2 s, so the loop wrap has no music to join.
-- Glory's code keeps its state in module variables. `renderGroup` schedules in one step and restores the variables before it waits, so a live performance survives a render (tested).
-- Live music: `GloryMusic.live` schedules 30 s ahead on a 500 ms timer (Glory uses 2 s), and does not stop when the tab is hidden.
+- Camp music: the tunes ring on, so they cannot be cut into chunks. `HarpMusic.renderGroup` renders whole tunes (about 3 minutes) in their own offline context. `camp.html` holds only the groups near the current chunk in memory. Music starts after the seam length and stops (faded) before the last seam length, PRE and 2 s, so the loop wrap has no music to join.
+- The music code keeps its state in module variables. `renderGroup` schedules in one step and restores the variables before it waits, so a live performance survives a render (tested).
+- Live music: `HarpMusic.live` schedules 30 s ahead on a 500 ms timer (the source uses 2 s), and does not stop when the tab is hidden.
 - Buttons: `Start sound` builds everything on the first click, then toggles `ctx.suspend()` / `ctx.resume()`. The event and drift timers check `started`.
 
 ## Tests
@@ -59,8 +59,8 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 ## Next steps
 
 1. **Try the pages on GitHub Pages** (user, away from the Mac): the Stop button, saved mixes, one render, a locked phone screen, Safari.
-2. **Listen and tune.** The fire crackle, the wind and the layer balance on `camp.html`. If the crackle sounds thin, cut 3 to 5 CC0 fire recordings from Freesound (follow `tools/build-samples.py` and `samples/SOURCES.md`). Listen to the hacker clips too, and drop the weak ones.
-3. **Master mixer** (to discuss, see below).
+2. **Listen and tune.** The user has approved crickets, the air conditioner, the brook and the fire (generated and recorded) on `camp.html`. Still to hear: thunder, wind chimes, the new drip. Listen to the hacker clips too, and drop the weak ones.
+3. **Master mixer** (started; see "Master mixer" below for the steps).
 4. **More generated sounds:** the user picks one or two from the list under "New sounds".
 5. **Sleep timer** that fades the sound out, for all pages.
 
@@ -76,7 +76,7 @@ Groups, as a first guess:
 - **Fire:** fire rumble, fire crackle, ember snap, a log settles.
 - **Hums and tones:** mains hum and fan, the low hum with grit and throb, CRT whine.
 - **Signals and voice:** buzzer, number voice, Morse beeps, the interval tune, dial tones, a radio sweep.
-- **Music:** Glory's harp tunes.
+- **Music:** the harp tunes.
 - **Now and then:** the bell, and the recorded clips (modem, floppy, printer, and the others).
 
 What it needs:
@@ -104,7 +104,7 @@ The fire crackle loop is now 120 seconds with a lower cap on the loudest pop. At
 - **Room and machine:** fluorescent light buzz, a CRT degauss thump, a ticking clock, a UPS beep, a dial tone, a fax screech, a power supply's coil whine, hard drive spin-up.
 - **Radio:** a heterodyne whistle between stations, a teletype, a carrier tone that fades in and out, Morse at other speeds, reversed speech.
 - **Calm tones for sleep:** a singing bowl, a slow sine pad, binaural beats (stereo only, so not in mono).
-- **Glory:** more of its scenes as music layers (the depths, the keep's choir), with the camp tunes as they are. Glory's header says its music is not written by AI, so no new tunes.
+- **Music:** more scenes from the same source as music layers (the depths, a choir), with the camp tunes as they are. The music is not written by AI, so no new tunes.
 
 ## Candidates for real recordings (sampling)
 
