@@ -82,16 +82,31 @@ function createMixerSounds(store) {
   for (let m = gp.range[0]; m <= gp.range[1]; m++) if (MODE_PCS.includes(m % 12)) scaleNotes.push(m);
   const pcShare = {}; for (const [m, w] of Object.entries(gp.weights)) pcShare[m % 12] = (pcShare[m % 12] || 0) + w;
   const noteWeight = scaleNotes.map((m) => 0.03 + (gp.weights[m] || 0) + 0.25 * (pcShare[m % 12] || 0));
+  // A phrase in four parts, as the tunes in Glory are built: a short motif (a rhythm and a contour of scale steps), the motif
+  // answered a step lower, a contrasting part (the contour turned upside down, starting higher), and the motif again, which ends
+  // on the long home note (A). A quiet low A starts it, so the notes have something to lean on.
+  const RHYTHMS = [[1, 1, 2], [1.5, 0.5, 2], [1, 0.5, 0.5, 2], [2, 1, 1]];   // beats for each note of the motif
+  const homeAt = (m) => { let best = 0; scaleNotes.forEach((x, i) => { if (Math.abs(x - m) < Math.abs(scaleNotes[best] - m)) best = i; }); return best; };
   function guitarScale(c, dest, t0, rnd) {
-    let i = Math.floor(rnd() * scaleNotes.length), t = t0 + 0.05;
-    const count = 6 + Math.floor(rnd() * 8);
-    for (let k = 0; k < count && t - t0 < MAX_PHRASE; k++) {
-      pluckNote(c, dest, scaleNotes[i], t, 0.3 + rnd() * 0.2);
-      t += 0.35 + rnd() * rnd() * 1.1;
-      const steps = [-3, -2, -1, 1, 2, 3].filter((d) => i + d >= 0 && i + d < scaleNotes.length);
-      const w = steps.map((d) => ({ 1: 0.32, 2: 0.14, 3: 0.04 }[Math.abs(d)] * noteWeight[i + d]));
-      i += pickBy(rnd, steps, w);
-    }
+    const home = homeAt(gp.tonic), beat = 0.4 + rnd() * 0.1;
+    const rhythm = RHYTHMS[Math.floor(rnd() * RHYTHMS.length)], n = rhythm.length;
+    const contour = [0];   // steps up or down the scale from the first note, mostly by one
+    for (let k = 1; k < n; k++) contour.push(contour[k - 1] + pickBy(rnd, [-2, -1, 1, 2], [0.15, 0.35, 0.35, 0.15]));
+    const last = contour[n - 1], start = home + Math.floor(rnd() * 4) - last;   // so the first motif ends near home, never far from it
+    const parts = [
+      { from: start, c: contour },
+      { from: start + (rnd() < 0.5 ? -1 : 1), c: contour },
+      { from: start + 1, c: contour.map((x) => -x) },
+      { from: home - last, c: contour },
+    ];
+    const top = scaleNotes.length - 1, clamp = (i) => (i < 0 ? -i : i > top ? 2 * top - i : i);   // a note past the end bounces back
+    let t = t0 + 0.05;
+    pluckNote(c, dest, scaleNotes[homeAt(gp.tonic - 12)], t, 0.18);
+    parts.forEach((part, p) => part.c.forEach((x, k) => {
+      const final = p === parts.length - 1 && k === n - 1;
+      pluckNote(c, dest, scaleNotes[clamp(part.from + x)], t, final ? 0.5 : (k === 0 ? 0.42 : 0.34) + rnd() * 0.06);
+      t += rhythm[k] * beat * (0.95 + rnd() * 0.1);
+    }));
   }
 
   // The riff: the notes follow the recording. After a note, the next comes from what followed the same two notes there (or,
@@ -127,7 +142,7 @@ function createMixerSounds(store) {
   ];
   const events = [
     { id: "e-voice", name: "Number station voice (recording)", group: "Signals", init: 0, often: 60, clips: Object.keys(MIXER_SAMPLES) },
-    { id: "e-guitar-scale", name: "Guitar, notes along the scale (A Aeolian)", group: "Music", init: 0, often: 70, synth: guitarScale },
+    { id: "e-guitar-scale", name: "Guitar, a phrase along the scale (A Aeolian)", group: "Music", init: 0, often: 70, synth: guitarScale },
     { id: "e-guitar-riff", name: "Guitar, the recorded riff (reshuffled)", group: "Music", init: 0, often: 70, synth: guitarRiff },
   ];
   const render = { finish() { return { pre: 14 }; } };   // the longest clip is 12 seconds
