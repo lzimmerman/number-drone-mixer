@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the author's music source (../glory/src/ui/music.js) into harp-music.js, a plain script that camp.html loads.
+"""Turn the author's music source (../../games/glory/src/ui/music.js) into harp-music.js, a plain script that camp.html loads.
 
 The source is an ES module that plays through its own audio context and stops when the tab is hidden.
 This script copies it, makes a few exact text changes, and adds a small interface at the end:
@@ -18,7 +18,7 @@ import subprocess, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent.parent
-src = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parent / "glory" / "src" / "ui" / "music.js"
+src = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parent.parent / "games" / "glory" / "src" / "ui" / "music.js"
 text = src.read_text()
 
 
