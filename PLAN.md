@@ -70,12 +70,11 @@ All three are on GitHub Pages. The user has listened to the live pages and found
 
 The season list has a fifth choice, Random: every tune is as likely as any other, never the same twice running, and the lullaby only when Night is ticked. It is a patch in `tools/build-harp-music.py` (step 5) to `chooseTune`; the Glory source is unchanged. Tested: 2000 draws each, all tunes even (about 250 to 310), no repeats.
 
-## Guitar sounds (mixer only)
+## Harp fragment (mixer only)
 
-- The user's recording (about 1 minute of guitar) was read with pYIN pitch tracking. Its notes are A, B, C, D, E, F and G, with A as the tonic (lowest note, most played, the phrases end on it), so the mode is A Aeolian. The range is F2 to D4, and the guitar was about 12 cents flat (the sounds use A440). The recording is a riff of about 20 notes played three times, not a scale run.
-- `tools/build-guitar-profile.py` writes `guitar-profile.js`: the share of each note, the notes in order, and the seconds between them.
-- `e-guitar-scale` plays a phrase in four parts along A Aeolian, as Glory's tunes are built: a short motif (a rhythm and a contour of scale steps), the motif answered a step away, the contour turned upside down, and the motif again, ending on a long A3 over a quiet low A2. The notes are not weighted by the recording any more. `e-guitar-riff` picks each next note from what followed the same two notes in the recording (a quarter of the time, the same one note), at the recorded pace. Each plays one phrase of up to 9 seconds, from a Karplus-Strong string, so the render lead-in of 14 seconds covers it.
-- Tested: a 3 minute solo render of each (no errors; pitch tracking finds only A Aeolian notes, within 2 cents of equal temperament; level about the same as the wind chimes and bell), `mixer-smoke.mjs`, `mixes-test.mjs` and `mobile-layout.mjs` pass with 22 events. Not tested: listening.
+- The two guitar sounds (made from the user's recording) were removed on 2026-12-13, with `guitar-profile.js` and `tools/build-guitar-profile.py`.
+- `e-harp-dark` plays one fragment of about 10 seconds: four bars in three, a soft plucked string (Karplus-Strong, as in Glory's `music.js`, dulled to 2 kHz), an open fifth in the bass on each bar, and short walks along the scale. It is in A Aeolian. The second bar breaks into D Dorian about a third of the time (the third bar sometimes too, one bar or two). A Aeolian and D Dorian use the same white notes, so the break moves the centre (bass D, melody around D and F), not the key. The last bar is a long A over a low A.
+- Tested: a 3 minute solo render (no errors; only A Aeolian notes found by pitch tracking; peak 0.05 against 0.07 for the bell at the same settings, so the volume was raised a little after), `mixer-smoke.mjs` (21 events) and `mixes-test.mjs` pass. Not tested: listening.
 
 ## Master mixer (built; the number station's voice is not in it)
 
